@@ -1,6 +1,6 @@
 from collections import namedtuple
+import subprocess
 
-import imageio_ffmpeg
 import numpy as np
 from numpy import abs, cos, exp, sin
 from numpy import maximum as hi
@@ -383,21 +383,31 @@ def print_art(letters, ink):
 
 
 def render(filename="Waves.mp4"):
-    stream = imageio_ffmpeg.write_frames(
-        filename,
-        (1080, 1920),
-        fps=FPS,
-        codec="libx264",
-        quality=None,
-        macro_block_size=1,
-        output_params=["-crf", "14", "-preset", "fast", "-movflags", "+faststart"],
+    stream = subprocess.Popen(
+        [
+            "ffmpeg",
+            "-y",
+            "-f", "rawvideo",
+            "-pix_fmt", "rgb24",
+            "-s", "1080x1920",
+            "-r", str(FPS),
+            "-i", "-",
+            "-an",
+            "-c:v", "libx264",
+            "-crf", "14",
+            "-preset", "fast",
+            "-movflags", "+faststart",
+            filename,
+        ],
+        stdin=subprocess.PIPE,
     )
-    stream.send(None)
     try:
         for frame in range(SECONDS * FPS):
-            stream.send(print_art(*waves(frame / FPS)).tobytes())
+            stream.stdin.write(print_art(*waves(frame / FPS)).tobytes())
     finally:
-        stream.close()
+        stream.stdin.close()
+        if stream.wait():
+            raise subprocess.CalledProcessError(stream.returncode, stream.args)
 
 
 if __name__ == "__main__":
