@@ -1,61 +1,122 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The tower of Pisa in ASCII</title>
-<meta name="description" content="The Leaning Tower of Pisa made of ASCII characters: dusk falls and the floors light up one by one">
-<link rel="icon" href="data:,">
-<meta name="theme-color" content="#05060f">
-<style>
-  html, body { margin: 0; height: 100%; background: #05060f; overflow: hidden; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; cursor: crosshair; }
-  #hint {
-    position: fixed; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom));
-    margin: 0 auto; width: fit-content; max-width: calc(100vw - 32px); box-sizing: border-box;
-    padding: 8px 14px; background: rgba(5, 6, 15, .82); color: #f6e7cf;
-    font: 14px/1.45 ui-monospace, Consolas, Menlo, monospace; text-align: center; text-wrap: balance;
-    opacity: 0; transition: opacity .9s ease; pointer-events: none;
-  }
-  #hint.on { opacity: 1; }
-</style>
-</head>
-<body>
-<canvas id="c" role="img" aria-label="The Leaning Tower of Pisa made of ASCII characters: dusk falls and the floors light up one by one"></canvas>
-<p id="hint"></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>The tower of Pisa in ASCII</title>
+    <meta
+      name="description"
+      content="The Leaning Tower of Pisa made of ASCII characters: dusk falls and the floors light up one by one"
+    />
+    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#05060f" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05060f;
+        overflow: hidden;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      #hint {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(22px + env(safe-area-inset-bottom));
+        margin: 0 auto;
+        width: fit-content;
+        max-width: calc(100vw - 32px);
+        box-sizing: border-box;
+        padding: 8px 14px;
+        background: rgba(5, 6, 15, 0.82);
+        color: #f6e7cf;
+        font:
+          14px/1.45 ui-monospace,
+          Consolas,
+          Menlo,
+          monospace;
+        text-align: center;
+        text-wrap: balance;
+        opacity: 0;
+        transition: opacity 0.9s ease;
+        pointer-events: none;
+      }
+      #hint.on {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="c"
+      role="img"
+      aria-label="The Leaning Tower of Pisa made of ASCII characters: dusk falls and the floors light up one by one"
+    ></canvas>
+    <p id="hint"></p>
 
-<script>
-'use strict';
-const canvas = document.getElementById('c');
-const hint = document.getElementById('hint');
-let lang = navigator.language || 'en';
-try { lang = localStorage.getItem('lang') || lang; } catch (e) {}
-const say = (en, ru) => /^ru/i.test(lang) ? ru : en;
-const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touch = matchMedia('(pointer: coarse)').matches;
+    <script>
+      "use strict";
+      const canvas = document.getElementById("c");
+      const hint = document.getElementById("hint");
+      let lang = navigator.language || "en";
+      try {
+        lang = localStorage.getItem("lang") || lang;
+      } catch (e) {}
+      const say = (en, ru) => (/^ru/i.test(lang) ? ru : en);
+      const gl = canvas.getContext("webgl2", {
+        antialias: false,
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const touch = matchMedia("(pointer: coarse)").matches;
 
-if (!gl) {
-  hint.textContent = say('This browser does not support WebGL 2. Open the page in a recent Chrome, Safari or Edge.', 'Этот браузер не поддерживает WebGL 2. Открой страницу в свежем Chrome, Safari или Edge.');
-  hint.classList.add('on');
-} else start();
+      if (!gl) {
+        hint.textContent = say(
+          "This browser does not support WebGL 2. Open the page in a recent Chrome, Safari or Edge.",
+          "Этот браузер не поддерживает WebGL 2. Открой страницу в свежем Chrome, Safari или Edge.",
+        );
+        hint.classList.add("on");
+      } else start();
 
-function start() {
-/* ---------- tower dimensions (1 unit = 4 metres) ---------- */
-const LEAN = .082;
-const R = 1.95, RW = 1.52;
-const Y = [0, 2.75]; for (let i = 0; i < 6; i++) Y.push(Y[Y.length - 1] + 1.55); Y.push(Y[7] + 1.95);
-const TOP = Y[8];
+      function start() {
+        /* ---------- tower dimensions (1 unit = 4 metres) ---------- */
+        const LEAN = 0.082;
+        const R = 1.95,
+          RW = 1.52;
+        const Y = [0, 2.75];
+        for (let i = 0; i < 6; i++) Y.push(Y[Y.length - 1] + 1.55);
+        Y.push(Y[7] + 1.95);
+        const TOP = Y[8];
 
-let seed = 11;
-const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const rr = (a, b) => a + (b - a) * rnd();
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+        let seed = 11;
+        const rnd = () => {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        };
+        const rr = (a, b) => a + (b - a) * rnd();
+        const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+        const mix = (a, b, t) => a + (b - a) * t;
+        const smooth = (a, b, x) => {
+          x = clamp((x - a) / (b - a), 0, 1);
+          return x * x * (3 - 2 * x);
+        };
 
-/* ---------- shared shader code ---------- */
-const COMMON = `#version 300 es
+        /* ---------- shared shader code ---------- */
+        const COMMON = `#version 300 es
 precision highp float;
 uniform mat4 uVP; uniform vec3 uCam; uniform float uT, uD;
 uniform vec2 uFloor[8];
@@ -82,58 +143,86 @@ vec3 hazeCol(){ return mix(mix(vec3(.95, .55, .32), vec3(.55, .25, .36), smooths
 vec3 haze(vec3 c, vec3 wp){ return mix(c, hazeCol(), (1. - exp(-max(length(wp - uCam) - 14., 0.)*.012))*.8); }
 float distA(vec3 wp){ return clamp(length(wp - uCam)/120., 0., 1.); }
 `;
-const VS = s => COMMON + s, FS = s => COMMON + 'out vec4 o;\n' + s;
+        const VS = (s) => COMMON + s,
+          FS = (s) => COMMON + "out vec4 o;\n" + s;
 
-function program(vs, fs) {
-  const p = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
-  }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-  return { p, u };
-}
+        function program(vs, fs) {
+          const p = gl.createProgram();
+          for (const [type, src] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+              throw new Error(gl.getShaderInfoLog(s));
+            gl.attachShader(p, s);
+          }
+          gl.linkProgram(p);
+          if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+            throw new Error(gl.getProgramInfoLog(p));
+          const u = {},
+            n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+          for (let i = 0; i < n; i++) {
+            const a = gl.getActiveUniform(p, i);
+            u[a.name] = gl.getUniformLocation(p, a.name);
+          }
+          return { p, u };
+        }
 
-function attach(data, attrs, div, usage) {
-  const b = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, b);
-  gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
-  const stride = attrs.reduce((s, a) => s + a[1], 0) * 4;
-  let off = 0;
-  for (const [loc, size] of attrs) {
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
-    if (div) gl.vertexAttribDivisor(loc, 1);
-    off += size * 4;
-  }
-  return b;
-}
-function indices(arr) {
-  const b = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(arr), gl.STATIC_DRAW);
-  return arr.length;
-}
-function gridMesh(n, m) {
-  const v = [], ix = [];
-  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) v.push(i / n * 2 - 1, j / m * 2 - 1);
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const a = j * (n + 1) + i, b = a + n + 1;
-    ix.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  return { v: new Float32Array(v), ix };
-}
+        function attach(data, attrs, div, usage) {
+          const b = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, b);
+          gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
+          const stride = attrs.reduce((s, a) => s + a[1], 0) * 4;
+          let off = 0;
+          for (const [loc, size] of attrs) {
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+            if (div) gl.vertexAttribDivisor(loc, 1);
+            off += size * 4;
+          }
+          return b;
+        }
+        function indices(arr) {
+          const b = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
+          gl.bufferData(
+            gl.ELEMENT_ARRAY_BUFFER,
+            new Uint32Array(arr),
+            gl.STATIC_DRAW,
+          );
+          return arr.length;
+        }
+        function gridMesh(n, m) {
+          const v = [],
+            ix = [];
+          for (let j = 0; j <= m; j++)
+            for (let i = 0; i <= n; i++)
+              v.push((i / n) * 2 - 1, (j / m) * 2 - 1);
+          for (let j = 0; j < m; j++)
+            for (let i = 0; i < n; i++) {
+              const a = j * (n + 1) + i,
+                b = a + n + 1;
+              ix.push(a, a + 1, b, b, a + 1, b + 1);
+            }
+          return { v: new Float32Array(v), ix };
+        }
 
-/* ---------- sky, hills, stars, crescent ---------- */
-const TRI = 'const vec2 Q[3] = vec2[3](vec2(-1.,-1.), vec2(3.,-1.), vec2(-1.,3.));\n';
-const RAY = 'uniform vec3 uR, uU, uF; uniform vec2 uTan;\nvec3 rayDir(vec2 q){ return normalize(uF + uR*q.x*uTan.x + uU*q.y*uTan.y); }\n';
-const backP = program(VS(TRI + 'out vec2 q; void main(){ q = Q[gl_VertexID]; gl_Position = vec4(q, .99999, 1.); }'),
-  FS(RAY + `in vec2 q;
+        /* ---------- sky, hills, stars, crescent ---------- */
+        const TRI =
+          "const vec2 Q[3] = vec2[3](vec2(-1.,-1.), vec2(3.,-1.), vec2(-1.,3.));\n";
+        const RAY =
+          "uniform vec3 uR, uU, uF; uniform vec2 uTan;\nvec3 rayDir(vec2 q){ return normalize(uF + uR*q.x*uTan.x + uU*q.y*uTan.y); }\n";
+        const backP = program(
+          VS(
+            TRI +
+              "out vec2 q; void main(){ q = Q[gl_VertexID]; gl_Position = vec4(q, .99999, 1.); }",
+          ),
+          FS(
+            RAY +
+              `in vec2 q;
 void main(){
   vec3 d = rayDir(q), s = sunDir(); float h = max(d.y, 0.), az = atan(d.x, -d.z);
   float e = smoothstep(.0, .5, uD), n = smoothstep(.45, .95, uD);
@@ -161,12 +250,15 @@ void main(){
   vec2 w = vec2(az*70., d.y*150.);
   c += WARM*step(.95, hash(floor(w)))*step(d.y, hill*.8)*step(.004, d.y)*n*.8;
   o = vec4(c, 1.);
-}`));
-const emptyV = gl.createVertexArray();
+}`,
+          ),
+        );
+        const emptyV = gl.createVertexArray();
 
-/* ---------- marble: tower, cathedral, baptistery ---------- */
+        /* ---------- marble: tower, cathedral, baptistery ---------- */
 
-const stoneP = program(VS(`
+        const stoneP = program(
+          VS(`
 layout(location=0) in vec3 a; layout(location=1) in vec3 an; layout(location=2) in vec4 am;
 out vec3 wp, n; out vec4 m;
 void main(){
@@ -176,7 +268,8 @@ void main(){
     p = vec3(a.x*c + a.y*s, a.y*c - a.x*s, a.z); n = vec3(an.x*c + an.y*s, an.y*c - an.x*s, an.z);
   }
   wp = p; gl_Position = uVP*vec4(p, 1.);
-}`), FS(`
+}`),
+          FS(`
 in vec3 wp, n; in vec4 m;
 float arch(vec2 q, float w, float top){
   float r = w*.5; return q.y < top ? r - abs(q.x) : r - length(vec2(q.x, q.y - top));
@@ -227,75 +320,406 @@ void main(){
   }
   c += base*glow;
   o = vec4(haze(c, wp), distA(wp));
-}`));
-const S = { v: [], ix: [] };
-function vert(p, n, m) { S.v.push(...p, ...n, ...m); return S.v.length / 10 - 1; }
+}`),
+        );
+        const S = { v: [], ix: [] };
+        function vert(p, n, m) {
+          S.v.push(...p, ...n, ...m);
+          return S.v.length / 10 - 1;
+        }
 
-function revolve(cx, cz, pts, seg, kind, level, bays, flat) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [r0, y0, v0] = pts[i], [r1, y1, v1] = pts[i + 1], dl = Math.hypot(r1 - r0, y1 - y0) || 1, nr = (y1 - y0) / dl, ny = -(r1 - r0) / dl;
-    const st = S.v.length / 10;
-    for (let j = 0; j <= seg; j++) {
-      const a = j / seg * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), u = j / seg * bays + .5;
-      vert([cx + s * r0, y0, cz + c * r0], [s * nr, ny, c * nr], [kind, level, u, v0]);
-      vert([cx + s * r1, y1, cz + c * r1], [s * nr, ny, c * nr], [kind, level, u, v1]);
-    }
-    for (let j = 0; j < seg; j++) { const q = st + j * 2; S.ix.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
-  }
-}
-function column(cx, cz, r, y0, y1, level) {
-  const pr = [[1.45, 0], [1.45, .05], [1, .08], [.92, .86], [1.5, .94], [1.6, 1]], seg = 8, st = S.v.length / 10;
-  for (const [k, v] of pr) for (let j = 0; j <= seg; j++) {
-    const a = j / seg * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
-    vert([cx + s * r * k, mix(y0, y1, v), cz + c * r * k], [s, 0, c], [2, level, 0, v]);
-  }
-  for (let i = 0; i < pr.length - 1; i++) for (let j = 0; j < seg; j++) { const q = st + i * (seg + 1) + j, w = q + seg + 1; S.ix.push(q, q + 1, w, w, q + 1, w + 1); }
-}
-function quad(a, b, c, d, n, kind, u, v) {
-  const q = vert(a, n, [kind, 0, u[0], v[0]]); vert(b, n, [kind, 0, u[1], v[0]]); vert(c, n, [kind, 0, u[1], v[1]]); vert(d, n, [kind, 0, u[0], v[1]]);
-  S.ix.push(q, q + 1, q + 2, q, q + 2, q + 3);
-}
-const ring = (y, r, h, level) => revolve(0, 0, [[r - .5, y - h * .5, 0], [r + .02, y - h * .5, .2], [r + .12, y, .5], [r + .12, y + h * .4, .7], [r - .5, y + h * .5, 1]], 120, 3, level, 30);
-revolve(0, 0, [[2.35, -.1, 0], [2.35, .12, 1], [2.1, .12, 1], [2.1, .26, 1], [1.9, .26, 1]], 90, 3, 0, 30);
-revolve(0, 0, [[R - .02, .2, 0], [R - .02, Y[1], 1]], 180, 4, 0, 15);
-for (let i = 0; i < 15; i++) { const a = (i + .5 - .5 + .5) / 15 * Math.PI * 2; column(Math.sin(a) * (R + .03), Math.cos(a) * (R + .03), .07, .25, 2.0, 0); }
-ring(Y[1], R, .2, 1);
-for (let i = 1; i < 7; i++) {
-  const y0 = Y[i] + .1, y1 = Y[i + 1] - .1, cap = mix(y0, y1, .60);
-  revolve(0, 0, [[RW, y0, 0], [RW, y1, 1]], 120, 0, i, 30);
-  revolve(0, 0, [[R, cap, .60], [R, y1, 1]], 360, 1, i, 30);
-  for (let j = 0; j < 30; j++) { const a = (j + .5 + .5) / 30 * Math.PI * 2 - Math.PI / 30; const b = a + Math.PI / 30; column(Math.sin(b) * (R - .01), Math.cos(b) * (R - .01), .042, y0, cap, i); }
-  ring(Y[i + 1], i === 6 ? R + .02 : R, .2, i + 1);
-}
-{ const y0 = Y[7] + .1, y1 = TOP;
-  revolve(0, 0, [[1.12, y0, 0], [1.12, y1, 1]], 90, 0, 7, 12);
-  revolve(0, 0, [[1.48, y0, 0], [1.48, y1, 1]], 288, 1, 7, 12);
-  revolve(0, 0, [[1.1, y1 - .06, 0], [1.52, y1 - .06, 0], [1.62, y1 + .04, .5], [1.62, y1 + .14, 1], [1.1, y1 + .16, 1], [.01, y1 + .16, 1]], 90, 3, 8, 12);
-  for (let j = 0; j < 40; j++) { const a = j / 40 * Math.PI * 2; column(Math.sin(a) * (R - .08), Math.cos(a) * (R - .08), .018, Y[7] + .1, Y[7] + .42, 7); }
-  revolve(0, 0, [[R - .05, Y[7] + .42, 0], [R - .05, Y[7] + .47, 1]], 90, 3, 8, 12);
-}
+        function revolve(cx, cz, pts, seg, kind, level, bays, flat) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const [r0, y0, v0] = pts[i],
+              [r1, y1, v1] = pts[i + 1],
+              dl = Math.hypot(r1 - r0, y1 - y0) || 1,
+              nr = (y1 - y0) / dl,
+              ny = -(r1 - r0) / dl;
+            const st = S.v.length / 10;
+            for (let j = 0; j <= seg; j++) {
+              const a = (j / seg) * Math.PI * 2,
+                s = Math.sin(a),
+                c = Math.cos(a),
+                u = (j / seg) * bays + 0.5;
+              vert(
+                [cx + s * r0, y0, cz + c * r0],
+                [s * nr, ny, c * nr],
+                [kind, level, u, v0],
+              );
+              vert(
+                [cx + s * r1, y1, cz + c * r1],
+                [s * nr, ny, c * nr],
+                [kind, level, u, v1],
+              );
+            }
+            for (let j = 0; j < seg; j++) {
+              const q = st + j * 2;
+              S.ix.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+            }
+          }
+        }
+        function column(cx, cz, r, y0, y1, level) {
+          const pr = [
+              [1.45, 0],
+              [1.45, 0.05],
+              [1, 0.08],
+              [0.92, 0.86],
+              [1.5, 0.94],
+              [1.6, 1],
+            ],
+            seg = 8,
+            st = S.v.length / 10;
+          for (const [k, v] of pr)
+            for (let j = 0; j <= seg; j++) {
+              const a = (j / seg) * Math.PI * 2,
+                s = Math.sin(a),
+                c = Math.cos(a);
+              vert(
+                [cx + s * r * k, mix(y0, y1, v), cz + c * r * k],
+                [s, 0, c],
+                [2, level, 0, v],
+              );
+            }
+          for (let i = 0; i < pr.length - 1; i++)
+            for (let j = 0; j < seg; j++) {
+              const q = st + i * (seg + 1) + j,
+                w = q + seg + 1;
+              S.ix.push(q, q + 1, w, w, q + 1, w + 1);
+            }
+        }
+        function quad(a, b, c, d, n, kind, u, v) {
+          const q = vert(a, n, [kind, 0, u[0], v[0]]);
+          vert(b, n, [kind, 0, u[1], v[0]]);
+          vert(c, n, [kind, 0, u[1], v[1]]);
+          vert(d, n, [kind, 0, u[0], v[1]]);
+          S.ix.push(q, q + 1, q + 2, q, q + 2, q + 3);
+        }
+        const ring = (y, r, h, level) =>
+          revolve(
+            0,
+            0,
+            [
+              [r - 0.5, y - h * 0.5, 0],
+              [r + 0.02, y - h * 0.5, 0.2],
+              [r + 0.12, y, 0.5],
+              [r + 0.12, y + h * 0.4, 0.7],
+              [r - 0.5, y + h * 0.5, 1],
+            ],
+            120,
+            3,
+            level,
+            30,
+          );
+        revolve(
+          0,
+          0,
+          [
+            [2.35, -0.1, 0],
+            [2.35, 0.12, 1],
+            [2.1, 0.12, 1],
+            [2.1, 0.26, 1],
+            [1.9, 0.26, 1],
+          ],
+          90,
+          3,
+          0,
+          30,
+        );
+        revolve(
+          0,
+          0,
+          [
+            [R - 0.02, 0.2, 0],
+            [R - 0.02, Y[1], 1],
+          ],
+          180,
+          4,
+          0,
+          15,
+        );
+        for (let i = 0; i < 15; i++) {
+          const a = ((i + 0.5 - 0.5 + 0.5) / 15) * Math.PI * 2;
+          column(
+            Math.sin(a) * (R + 0.03),
+            Math.cos(a) * (R + 0.03),
+            0.07,
+            0.25,
+            2.0,
+            0,
+          );
+        }
+        ring(Y[1], R, 0.2, 1);
+        for (let i = 1; i < 7; i++) {
+          const y0 = Y[i] + 0.1,
+            y1 = Y[i + 1] - 0.1,
+            cap = mix(y0, y1, 0.6);
+          revolve(
+            0,
+            0,
+            [
+              [RW, y0, 0],
+              [RW, y1, 1],
+            ],
+            120,
+            0,
+            i,
+            30,
+          );
+          revolve(
+            0,
+            0,
+            [
+              [R, cap, 0.6],
+              [R, y1, 1],
+            ],
+            360,
+            1,
+            i,
+            30,
+          );
+          for (let j = 0; j < 30; j++) {
+            const a = ((j + 0.5 + 0.5) / 30) * Math.PI * 2 - Math.PI / 30;
+            const b = a + Math.PI / 30;
+            column(
+              Math.sin(b) * (R - 0.01),
+              Math.cos(b) * (R - 0.01),
+              0.042,
+              y0,
+              cap,
+              i,
+            );
+          }
+          ring(Y[i + 1], i === 6 ? R + 0.02 : R, 0.2, i + 1);
+        }
+        {
+          const y0 = Y[7] + 0.1,
+            y1 = TOP;
+          revolve(
+            0,
+            0,
+            [
+              [1.12, y0, 0],
+              [1.12, y1, 1],
+            ],
+            90,
+            0,
+            7,
+            12,
+          );
+          revolve(
+            0,
+            0,
+            [
+              [1.48, y0, 0],
+              [1.48, y1, 1],
+            ],
+            288,
+            1,
+            7,
+            12,
+          );
+          revolve(
+            0,
+            0,
+            [
+              [1.1, y1 - 0.06, 0],
+              [1.52, y1 - 0.06, 0],
+              [1.62, y1 + 0.04, 0.5],
+              [1.62, y1 + 0.14, 1],
+              [1.1, y1 + 0.16, 1],
+              [0.01, y1 + 0.16, 1],
+            ],
+            90,
+            3,
+            8,
+            12,
+          );
+          for (let j = 0; j < 40; j++) {
+            const a = (j / 40) * Math.PI * 2;
+            column(
+              Math.sin(a) * (R - 0.08),
+              Math.cos(a) * (R - 0.08),
+              0.018,
+              Y[7] + 0.1,
+              Y[7] + 0.42,
+              7,
+            );
+          }
+          revolve(
+            0,
+            0,
+            [
+              [R - 0.05, Y[7] + 0.42, 0],
+              [R - 0.05, Y[7] + 0.47, 1],
+            ],
+            90,
+            3,
+            8,
+            12,
+          );
+        }
 
-{ const x0 = -17.5, x1 = -10.5, z0 = -27, z1 = -11, h = 5.4, rf = 7.7, xm = (x0 + x1) / 2;
-  quad([x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], 5, [0, 7], [0, 3]);
-  quad([x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], 5, [0, 14], [0, 3]);
-  quad([x0 + 1.3, h, z1], [x1 - 1.3, h, z1], [xm + .02, rf + 1.4, z1], [xm - .02, rf + 1.4, z1], [0, 0, 1], 5, [0, 5], [3, 5]);
-  quad([x1, h, z1], [x1, h, z0], [xm, rf, z0], [xm, rf, z1], [.55, .83, 0], 6, [0, 1], [0, 1]);
-  quad([x0, h, z1], [x0, h, z0], [xm, rf, z0], [xm, rf, z1], [-.55, .83, 0], 6, [0, 1], [0, 1]);
-  const dz = -21, cir = [[2.9, 6.2, 0], [2.9, 8.2, .98]]; revolve(xm, dz, cir, 48, 5, 0, 14);
-  const dome = []; for (let i = 0; i <= 9; i++) { const a = i / 9 * Math.PI / 2; dome.push([Math.max(.02, 2.95 * Math.cos(a)), 8.2 + 3.1 * Math.sin(a), 0]); }
-  revolve(xm, dz, dome, 48, 6, 0, 1); revolve(xm, dz, [[.22, 11.2, 0], [.22, 12, 0], [.01, 12.6, 0]], 12, 6, 0, 1);
-  const bx = -30, bz = -24; revolve(bx, bz, [[4.6, 0, 0], [4.6, 4.8, 1.98]], 60, 5, 0, 18); revolve(bx, bz, [[4.1, 4.8, 2], [4.1, 7.2, 2.98]], 60, 5, 0, 22);
-  const d2 = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; d2.push([Math.max(.25, 4.1 * Math.cos(a)), 7.2 + 4.4 * Math.sin(a), 0]); }
-  revolve(bx, bz, d2, 48, 6, 0, 1); revolve(bx, bz, [[.9, 11, 0], [.02, 13, 0]], 14, 6, 0, 1);
-  quad([9, 0, -30], [60, 0, -22], [60, 2.2, -22], [9, 2.2, -30], [-.15, 0, 1], 5, [0, 40], [0, .55]);
-}
-const stoneV = gl.createVertexArray(); gl.bindVertexArray(stoneV);
-attach(new Float32Array(S.v), [[0, 3], [1, 3], [2, 4]]); const stoneN = indices(S.ix);
+        {
+          const x0 = -17.5,
+            x1 = -10.5,
+            z0 = -27,
+            z1 = -11,
+            h = 5.4,
+            rf = 7.7,
+            xm = (x0 + x1) / 2;
+          quad(
+            [x0, 0, z1],
+            [x1, 0, z1],
+            [x1, h, z1],
+            [x0, h, z1],
+            [0, 0, 1],
+            5,
+            [0, 7],
+            [0, 3],
+          );
+          quad(
+            [x1, 0, z1],
+            [x1, 0, z0],
+            [x1, h, z0],
+            [x1, h, z1],
+            [1, 0, 0],
+            5,
+            [0, 14],
+            [0, 3],
+          );
+          quad(
+            [x0 + 1.3, h, z1],
+            [x1 - 1.3, h, z1],
+            [xm + 0.02, rf + 1.4, z1],
+            [xm - 0.02, rf + 1.4, z1],
+            [0, 0, 1],
+            5,
+            [0, 5],
+            [3, 5],
+          );
+          quad(
+            [x1, h, z1],
+            [x1, h, z0],
+            [xm, rf, z0],
+            [xm, rf, z1],
+            [0.55, 0.83, 0],
+            6,
+            [0, 1],
+            [0, 1],
+          );
+          quad(
+            [x0, h, z1],
+            [x0, h, z0],
+            [xm, rf, z0],
+            [xm, rf, z1],
+            [-0.55, 0.83, 0],
+            6,
+            [0, 1],
+            [0, 1],
+          );
+          const dz = -21,
+            cir = [
+              [2.9, 6.2, 0],
+              [2.9, 8.2, 0.98],
+            ];
+          revolve(xm, dz, cir, 48, 5, 0, 14);
+          const dome = [];
+          for (let i = 0; i <= 9; i++) {
+            const a = ((i / 9) * Math.PI) / 2;
+            dome.push([
+              Math.max(0.02, 2.95 * Math.cos(a)),
+              8.2 + 3.1 * Math.sin(a),
+              0,
+            ]);
+          }
+          revolve(xm, dz, dome, 48, 6, 0, 1);
+          revolve(
+            xm,
+            dz,
+            [
+              [0.22, 11.2, 0],
+              [0.22, 12, 0],
+              [0.01, 12.6, 0],
+            ],
+            12,
+            6,
+            0,
+            1,
+          );
+          const bx = -30,
+            bz = -24;
+          revolve(
+            bx,
+            bz,
+            [
+              [4.6, 0, 0],
+              [4.6, 4.8, 1.98],
+            ],
+            60,
+            5,
+            0,
+            18,
+          );
+          revolve(
+            bx,
+            bz,
+            [
+              [4.1, 4.8, 2],
+              [4.1, 7.2, 2.98],
+            ],
+            60,
+            5,
+            0,
+            22,
+          );
+          const d2 = [];
+          for (let i = 0; i <= 8; i++) {
+            const a = ((i / 8) * Math.PI) / 2;
+            d2.push([
+              Math.max(0.25, 4.1 * Math.cos(a)),
+              7.2 + 4.4 * Math.sin(a),
+              0,
+            ]);
+          }
+          revolve(bx, bz, d2, 48, 6, 0, 1);
+          revolve(
+            bx,
+            bz,
+            [
+              [0.9, 11, 0],
+              [0.02, 13, 0],
+            ],
+            14,
+            6,
+            0,
+            1,
+          );
+          quad(
+            [9, 0, -30],
+            [60, 0, -22],
+            [60, 2.2, -22],
+            [9, 2.2, -30],
+            [-0.15, 0, 1],
+            5,
+            [0, 40],
+            [0, 0.55],
+          );
+        }
+        const stoneV = gl.createVertexArray();
+        gl.bindVertexArray(stoneV);
+        attach(new Float32Array(S.v), [
+          [0, 3],
+          [1, 3],
+          [2, 4],
+        ]);
+        const stoneN = indices(S.ix);
 
-/* ---------- lawn and paths ---------- */
-const groundP = program(VS(`
+        /* ---------- lawn and paths ---------- */
+        const groundP = program(
+          VS(`
 layout(location=0) in vec2 a; out vec3 wp;
-void main(){ vec2 p = sign(a)*pow(abs(a), vec2(1.8))*90.; wp = vec3(p.x, 0., p.y); gl_Position = uVP*vec4(wp, 1.); }`), FS(`
+void main(){ vec2 p = sign(a)*pow(abs(a), vec2(1.8))*90.; wp = vec3(p.x, 0., p.y); gl_Position = uVP*vec4(wp, 1.); }`),
+          FS(`
 in vec3 wp;
 void main(){
   vec2 p = wp.xz; float r = length(p), g = noise(p*5.)*.6 + noise(p*13.)*.4;
@@ -313,12 +737,17 @@ void main(){
   c += b*WARM*(l0*1.5*exp(-max(r - 2.2, 0.)*.75) + uGlow*.75*exp(-max(r - 2.2, 0.)*.16));
   for (int i = 0; i < 8; i++) { float q = float(i)*.7854 + .39; vec2 f = vec2(sin(q), cos(q))*5.6; c += b*vec3(1., .74, .42)*uGlow*.9*exp(-dot(p - f, p - f)*1.6); }
   o = vec4(haze(c, wp), distA(wp));
-}`));
-const gM = gridMesh(60, 60), groundV = gl.createVertexArray();
-gl.bindVertexArray(groundV); attach(gM.v, [[0, 2]]); const groundN = indices(gM.ix);
+}`),
+        );
+        const gM = gridMesh(60, 60),
+          groundV = gl.createVertexArray();
+        gl.bindVertexArray(groundV);
+        attach(gM.v, [[0, 2]]);
+        const groundN = indices(gM.ix);
 
-/* ---------- cypresses and pines ---------- */
-const treeP = program(VS(`
+        /* ---------- cypresses and pines ---------- */
+        const treeP = program(
+          VS(`
 layout(location=0) in vec2 a; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; out vec3 wp, n; out float k;
 void main(){
   float th = a.x*3.14159, ph = a.y*1.5708; vec3 s = vec3(cos(ph)*cos(th), sin(ph), cos(ph)*sin(th));
@@ -326,7 +755,8 @@ void main(){
   vec3 p = s*d; if (iB.w > .5 && iB.w < 1.5) p.xz *= .35 + .65*sqrt(max(.5 - .5*s.y, 0.)) ;
   p *= iB.xyz; p.x += sin(uT*.7 + iA.w)*.02*iB.y*(s.y + 1.);
   wp = iA.xyz + p; n = normalize(s/iB.xyz); k = iB.w; gl_Position = uVP*vec4(wp, 1.);
-}`), FS(`
+}`),
+          FS(`
 in vec3 wp, n; in float k;
 void main(){
   vec3 N = normalize(n), b = k > 1.5 ? vec3(.30, .20, .13) : k > .5 ? vec3(.10, .20, .09) : vec3(.16, .27, .10);
@@ -334,18 +764,72 @@ void main(){
   vec3 c = b*ambient(N) + b*sunCol()*max(dot(N, sunDir()) + .15, 0.);
   c += b*WARM*uGlow*max(dot(N.xz, normalize(-wp.xz)), 0.)*6./(4. + dot(wp.xz, wp.xz)*.10);
   o = vec4(haze(c, wp), distA(wp));
-}`));
-const treesI = [];
-const cypress = (x, z, h) => treesI.push(x, h * .5, z, rr(0, 9), h * .13, h * .56, h * .13, 1);
-const pine = (x, z, h) => { treesI.push(x, h * .4, z, rr(0, 9), .13, h * .42, .13, 2); for (let i = 0; i < 4; i++) treesI.push(x + rr(-1, 1) * h * .16, h * .86 + rr(-.2, .3), z + rr(-.5, .5), rr(0, 9), h * rr(.2, .3), h * .11, h * .22, 0); };
-for (const [x, z, h] of [[8.2, -13, 6.2], [9.9, -14, 7.2], [11.4, -13.4, 5.6], [15.5, -19, 7.4], [17.2, -20, 6.4], [-7.2, -21, 6], [22, -18, 7], [-22.5, -17, 5.6]]) cypress(x, z, h);
-for (const [x, z, h] of [[13.6, -9, 6.4], [19.5, -12, 7.2], [25, -10, 6.5], [6.3, -26, 6.2], [-24, -9, 6]]) pine(x, z, h);
-for (let i = 0; i < 16; i++) treesI.push(rr(5, 34) * (i % 3 ? 1 : -1.1), .35, rr(-20, -7), rr(0, 9), rr(.5, 1.1), rr(.4, .7), rr(.5, .9), 0);
-const tM = gridMesh(18, 14), treeV = gl.createVertexArray();
-gl.bindVertexArray(treeV); attach(tM.v, [[0, 2]]); attach(new Float32Array(treesI), [[1, 4], [2, 4]], true); const treeN = indices(tM.ix);
+}`),
+        );
+        const treesI = [];
+        const cypress = (x, z, h) =>
+          treesI.push(x, h * 0.5, z, rr(0, 9), h * 0.13, h * 0.56, h * 0.13, 1);
+        const pine = (x, z, h) => {
+          treesI.push(x, h * 0.4, z, rr(0, 9), 0.13, h * 0.42, 0.13, 2);
+          for (let i = 0; i < 4; i++)
+            treesI.push(
+              x + rr(-1, 1) * h * 0.16,
+              h * 0.86 + rr(-0.2, 0.3),
+              z + rr(-0.5, 0.5),
+              rr(0, 9),
+              h * rr(0.2, 0.3),
+              h * 0.11,
+              h * 0.22,
+              0,
+            );
+        };
+        for (const [x, z, h] of [
+          [8.2, -13, 6.2],
+          [9.9, -14, 7.2],
+          [11.4, -13.4, 5.6],
+          [15.5, -19, 7.4],
+          [17.2, -20, 6.4],
+          [-7.2, -21, 6],
+          [22, -18, 7],
+          [-22.5, -17, 5.6],
+        ])
+          cypress(x, z, h);
+        for (const [x, z, h] of [
+          [13.6, -9, 6.4],
+          [19.5, -12, 7.2],
+          [25, -10, 6.5],
+          [6.3, -26, 6.2],
+          [-24, -9, 6],
+        ])
+          pine(x, z, h);
+        for (let i = 0; i < 16; i++)
+          treesI.push(
+            rr(5, 34) * (i % 3 ? 1 : -1.1),
+            0.35,
+            rr(-20, -7),
+            rr(0, 9),
+            rr(0.5, 1.1),
+            rr(0.4, 0.7),
+            rr(0.5, 0.9),
+            0,
+          );
+        const tM = gridMesh(18, 14),
+          treeV = gl.createVertexArray();
+        gl.bindVertexArray(treeV);
+        attach(tM.v, [[0, 2]]);
+        attach(
+          new Float32Array(treesI),
+          [
+            [1, 4],
+            [2, 4],
+          ],
+          true,
+        );
+        const treeN = indices(tM.ix);
 
-/* ---------- swifts around the belfry ---------- */
-const birdP = program(VS(`
+        /* ---------- swifts around the belfry ---------- */
+        const birdP = program(
+          VS(`
 layout(location=0) in vec3 a; out float f;
 void main(){
   float i = float(gl_InstanceID), h = hash(vec2(i, 3.)), t = uT*(.55 + h*.4)*(h > .5 ? 1. : -1.) + i*1.7, r = 3.4 + 3.6*hash(vec2(i, 8.)) + sin(t*1.3 + i)*.8;
@@ -353,24 +837,46 @@ void main(){
   vec3 s = normalize(cross(d, vec3(0., 1., 0.))); float fl = sin(uT*13. + i*2.)*smoothstep(-.4, .3, sin(uT*1.3 + i));
   vec3 p = c + (d*a.x + s*a.z + vec3(0., abs(a.z)*fl*.7, 0.))*.5; f = smoothstep(.85, .6, uD);
   gl_Position = f > 0. ? uVP*vec4(p, 1.) : vec4(2., 2., 2., 1.);
-}`), FS('in float f; void main(){ o = vec4(mix(vec3(.05, .05, .12), vec3(.02, .02, .06), uD), 1.); }'));
-const birdV = gl.createVertexArray(); gl.bindVertexArray(birdV);
-attach(new Float32Array([.25, 0, 0, -.02, 0, .1, -.35, 0, 1, .25, 0, 0, -.35, 0, -1, -.02, 0, -.1, .4, 0, 0, -.2, 0, .1, -.2, 0, -.1, -.2, 0, .08, -.55, 0, .14, -.55, 0, -.14]), [[0, 3]]);
+}`),
+          FS(
+            "in float f; void main(){ o = vec4(mix(vec3(.05, .05, .12), vec3(.02, .02, .06), uD), 1.); }",
+          ),
+        );
+        const birdV = gl.createVertexArray();
+        gl.bindVertexArray(birdV);
+        attach(
+          new Float32Array([
+            0.25, 0, 0, -0.02, 0, 0.1, -0.35, 0, 1, 0.25, 0, 0, -0.35, 0, -1,
+            -0.02, 0, -0.1, 0.4, 0, 0, -0.2, 0, 0.1, -0.2, 0, -0.1, -0.2, 0,
+            0.08, -0.55, 0, 0.14, -0.55, 0, -0.14,
+          ]),
+          [[0, 3]],
+        );
 
-/* ---------- floodlight beams ---------- */
-const beamP = program(VS(`
+        /* ---------- floodlight beams ---------- */
+        const beamP = program(
+          VS(`
 layout(location=0) in vec2 a; out vec2 q;
 void main(){
   float an = float(gl_InstanceID)*.7854 + .39, t = a.y*.5 + .5; vec3 p0 = vec3(sin(an)*5.6, .08, cos(an)*5.6), p1 = vec3(sin(an)*1.7 + .75, 10.5, cos(an)*1.7);
   vec3 p = mix(p0, p1, t), s = normalize(cross(p1 - p0, uCam - p)); p += s*a.x*mix(.07, 1.25, t);
   q = vec2(a.x, t); gl_Position = uVP*vec4(p, 1.);
-}`), FS(`in vec2 q; void main(){ float a = (1. - q.x*q.x)*(1. - q.x*q.x)*exp(-q.y*4.2)*.62*smoothstep(.75, .4, q.y) + smoothstep(.035, .0, q.y)*1.2;
-  o = vec4(vec3(1., .76, .44)*a*uGlow*.62, 0.); }`));
-const bM = gridMesh(6, 20), beamV = gl.createVertexArray();
-gl.bindVertexArray(beamV); attach(bM.v, [[0, 2]]); const beamN = indices(bM.ix);
+}`),
+          FS(`in vec2 q; void main(){ float a = (1. - q.x*q.x)*(1. - q.x*q.x)*exp(-q.y*4.2)*.62*smoothstep(.75, .4, q.y) + smoothstep(.035, .0, q.y)*1.2;
+  o = vec4(vec3(1., .76, .44)*a*uGlow*.62, 0.); }`),
+        );
+        const bM = gridMesh(6, 20),
+          beamV = gl.createVertexArray();
+        gl.bindVertexArray(beamV);
+        attach(bM.v, [[0, 2]]);
+        const beamN = indices(bM.ix);
 
-/* ---------- turning the picture into characters ---------- */
-const pickP = program(VS(TRI + 'void main(){ gl_Position = vec4(Q[gl_VertexID], 0., 1.); }'), FS(`
+        /* ---------- turning the picture into characters ---------- */
+        const pickP = program(
+          VS(
+            TRI + "void main(){ gl_Position = vec4(Q[gl_VertexID], 0., 1.); }",
+          ),
+          FS(`
 uniform sampler2D uS, uG; uniform ivec2 uSub; uniform int uCount;
 void main(){
   ivec2 cell = ivec2(gl_FragCoord.xy), base = cell*uSub, h = uSub/ivec2(2, 3), lim = textureSize(uS, 0) - 1;
@@ -397,8 +903,13 @@ void main(){
   }
   float l = max(max(avg.r, avg.g), avg.b);
   o = vec4(clamp(avg/max(l, .001)*pow(clamp(l, 0., 1.), .6), 0., 1.), float(id)/255.);
-}`));
-const outP = program(VS(TRI + 'void main(){ gl_Position = vec4(Q[gl_VertexID], 0., 1.); }'), FS(`
+}`),
+        );
+        const outP = program(
+          VS(
+            TRI + "void main(){ gl_Position = vec4(Q[gl_VertexID], 0., 1.); }",
+          ),
+          FS(`
 uniform sampler2D uC, uA; uniform ivec2 uCell; uniform vec2 uGrid;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy), c = p/uCell, i = p - c*uCell;
@@ -413,189 +924,476 @@ void main(){
   vec3 col = s.rgb*s.rgb*.13 + b*.20 + s.rgb*1.22*g;
   vec2 q = uv - .5; col *= 1. - dot(q, q)*.55;
   o = vec4(col, 1.);
-}`));
+}`),
+        );
 
-const texture = (filter) => {
-  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, filter);
-  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-  return t;
-};
-const sceneT = texture(gl.NEAREST), cellT = texture(gl.LINEAR), atlasT = texture(gl.NEAREST), shapeT = texture(gl.NEAREST);
-const sceneF = gl.createFramebuffer(), cellF = gl.createFramebuffer(), depthR = gl.createRenderbuffer();
-const CHARS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
-let W, H, cw, ch, cols, rows, SX = 4, SY = 6;
-gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        const texture = (filter) => {
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+            gl.texParameteri(gl.TEXTURE_2D, k, filter);
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+            gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          return t;
+        };
+        const sceneT = texture(gl.NEAREST),
+          cellT = texture(gl.LINEAR),
+          atlasT = texture(gl.NEAREST),
+          shapeT = texture(gl.NEAREST);
+        const sceneF = gl.createFramebuffer(),
+          cellF = gl.createFramebuffer(),
+          depthR = gl.createRenderbuffer();
+        const CHARS = Array.from({ length: 95 }, (_, i) =>
+          String.fromCharCode(32 + i),
+        );
+        let W,
+          H,
+          cw,
+          ch,
+          cols,
+          rows,
+          SX = 4,
+          SY = 6;
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
-function buildGlyphs() {
-  const c = document.createElement('canvas'); c.width = cw * CHARS.length; c.height = ch;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#000'; x.fillRect(0, 0, c.width, ch);
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `600 ${Math.round(ch * .92)}px ui-monospace, Consolas, Menlo, "DejaVu Sans Mono", monospace`;
-  CHARS.forEach((s, i) => { x.save(); x.beginPath(); x.rect(i * cw, 0, cw, ch); x.clip(); x.fillText(s, (i + .5) * cw, ch * .52); x.restore(); });
-  const px = x.getImageData(0, 0, c.width, ch).data;
-  const red = new Uint8Array(c.width * ch), sum = new Float32Array(CHARS.length * 6), cnt = new Float32Array(6);
-  for (let j = 0; j < ch; j++) for (let i = 0; i < c.width; i++) {
-    const v = px[(j * c.width + i) * 4]; red[j * c.width + i] = v;
-    const g = i / cw | 0, r = Math.min(2, j / ch * 3 | 0) * 2 + ((i % cw) < cw / 2 ? 0 : 1);
-    sum[g * 6 + r] += v; if (!g) cnt[r]++;
-  }
-  let max = 0;
-  for (let i = 0; i < sum.length; i++) { sum[i] /= cnt[i % 6]; max = Math.max(max, sum[i]); }
-  const shape = new Uint8Array(CHARS.length * 2 * 4);
-  for (let g = 0; g < CHARS.length; g++) for (let k = 0; k < 6; k++)
-    shape[((k / 3 | 0) * CHARS.length + g) * 4 + k % 3] = sum[g * 6 + k] / max * 255;
-  gl.bindTexture(gl.TEXTURE_2D, atlasT);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, c.width, ch, 0, gl.RED, gl.UNSIGNED_BYTE, red);
-  gl.bindTexture(gl.TEXTURE_2D, shapeT);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, CHARS.length, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, shape);
-}
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
-  W = canvas.width = Math.max(1, Math.round(w * dpr)); H = canvas.height = Math.max(1, Math.round(h * dpr));
-  const size = w < 700 ? 7.5 : clamp(h / 116, 8.5, 13);
-  ch = Math.round(size * dpr); cw = Math.max(4, Math.round(size * .56 * dpr));
-  cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
-  buildGlyphs(); targets();
-}
-function targets() {
-  gl.bindTexture(gl.TEXTURE_2D, sceneT);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cols * SX, rows * SY, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  gl.bindTexture(gl.TEXTURE_2D, cellT);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, depthR);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cols * SX, rows * SY);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneF);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneT, 0);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthR);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, cellF);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cellT, 0);
-}
-addEventListener('resize', resize);
-resize();
+        function buildGlyphs() {
+          const c = document.createElement("canvas");
+          c.width = cw * CHARS.length;
+          c.height = ch;
+          const x = c.getContext("2d", { willReadFrequently: true });
+          x.fillStyle = "#000";
+          x.fillRect(0, 0, c.width, ch);
+          x.fillStyle = "#fff";
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          x.font = `600 ${Math.round(ch * 0.92)}px ui-monospace, Consolas, Menlo, "DejaVu Sans Mono", monospace`;
+          CHARS.forEach((s, i) => {
+            x.save();
+            x.beginPath();
+            x.rect(i * cw, 0, cw, ch);
+            x.clip();
+            x.fillText(s, (i + 0.5) * cw, ch * 0.52);
+            x.restore();
+          });
+          const px = x.getImageData(0, 0, c.width, ch).data;
+          const red = new Uint8Array(c.width * ch),
+            sum = new Float32Array(CHARS.length * 6),
+            cnt = new Float32Array(6);
+          for (let j = 0; j < ch; j++)
+            for (let i = 0; i < c.width; i++) {
+              const v = px[(j * c.width + i) * 4];
+              red[j * c.width + i] = v;
+              const g = (i / cw) | 0,
+                r =
+                  Math.min(2, ((j / ch) * 3) | 0) * 2 +
+                  (i % cw < cw / 2 ? 0 : 1);
+              sum[g * 6 + r] += v;
+              if (!g) cnt[r]++;
+            }
+          let max = 0;
+          for (let i = 0; i < sum.length; i++) {
+            sum[i] /= cnt[i % 6];
+            max = Math.max(max, sum[i]);
+          }
+          const shape = new Uint8Array(CHARS.length * 2 * 4);
+          for (let g = 0; g < CHARS.length; g++)
+            for (let k = 0; k < 6; k++)
+              shape[(((k / 3) | 0) * CHARS.length + g) * 4 + (k % 3)] =
+                (sum[g * 6 + k] / max) * 255;
+          gl.bindTexture(gl.TEXTURE_2D, atlasT);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.R8,
+            c.width,
+            ch,
+            0,
+            gl.RED,
+            gl.UNSIGNED_BYTE,
+            red,
+          );
+          gl.bindTexture(gl.TEXTURE_2D, shapeT);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA8,
+            CHARS.length,
+            2,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            shape,
+          );
+        }
+        function resize() {
+          const dpr = Math.min(devicePixelRatio || 1, 2),
+            w = canvas.clientWidth,
+            h = canvas.clientHeight;
+          W = canvas.width = Math.max(1, Math.round(w * dpr));
+          H = canvas.height = Math.max(1, Math.round(h * dpr));
+          const size = w < 700 ? 7.5 : clamp(h / 116, 8.5, 13);
+          ch = Math.round(size * dpr);
+          cw = Math.max(4, Math.round(size * 0.56 * dpr));
+          cols = Math.ceil(W / cw);
+          rows = Math.ceil(H / ch);
+          buildGlyphs();
+          targets();
+        }
+        function targets() {
+          gl.bindTexture(gl.TEXTURE_2D, sceneT);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA8,
+            cols * SX,
+            rows * SY,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null,
+          );
+          gl.bindTexture(gl.TEXTURE_2D, cellT);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA8,
+            cols,
+            rows,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null,
+          );
+          gl.bindRenderbuffer(gl.RENDERBUFFER, depthR);
+          gl.renderbufferStorage(
+            gl.RENDERBUFFER,
+            gl.DEPTH_COMPONENT24,
+            cols * SX,
+            rows * SY,
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, sceneF);
+          gl.framebufferTexture2D(
+            gl.FRAMEBUFFER,
+            gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_2D,
+            sceneT,
+            0,
+          );
+          gl.framebufferRenderbuffer(
+            gl.FRAMEBUFFER,
+            gl.DEPTH_ATTACHMENT,
+            gl.RENDERBUFFER,
+            depthR,
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, cellF);
+          gl.framebufferTexture2D(
+            gl.FRAMEBUFFER,
+            gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_2D,
+            cellT,
+            0,
+          );
+        }
+        addEventListener("resize", resize);
+        resize();
 
-/* ---------- camera and controls ---------- */
-const cam = { p: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1], tx: 1, ty: 1, vp: new Float32Array(16) };
-let dusk = calm ? 1 : 0, goal = dusk, auto = !calm, px = 0, py = 0, sx = 0, sy = 0, time = 0;
-const START = .40, STEP = .062;
-const floors = Array.from({ length: 8 }, () => ({ on: false, flip: false, age: 0, amt: 0 }));
-function setCamera(t) {
-  const asp = (cols * cw) / (rows * ch), k = calm ? 0 : 1, tall = asp < 1;
-  const a = Math.sin(t * .06) * .28 * k + sx * .95 - .10, D = tall ? 23.5 : 18.6 - smooth(0, 14, t) * 1.1;
-  const p = [Math.sin(a) * D + .5, 1.9 + sy * -1.2 + Math.sin(t * .13) * .15 * k, Math.cos(a) * D];
-  const aim = [tall ? .7 : .1, 6.75 + sy * -.8, 0];
-  let f = [aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]]; const fl = Math.hypot(...f); f = f.map(v => v / fl);
-  const rl = Math.hypot(f[0], f[2]), r = [-f[2] / rl, 0, f[0] / rl];
-  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  const ty = Math.tan((tall ? 46 : 50) * Math.PI / 360), tx = ty * asp, n = .3, fa = 400;
-  const A = (fa + n) / (n - fa), B = 2 * fa * n / (n - fa), d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], m = cam.vp;
-  for (let i = 0; i < 3; i++) { m[i * 4] = r[i] / tx; m[i * 4 + 1] = u[i] / ty; m[i * 4 + 2] = -f[i] * A; m[i * 4 + 3] = f[i]; }
-  m[12] = -d(r, p) / tx; m[13] = -d(u, p) / ty; m[14] = d(f, p) * A + B; m[15] = -d(f, p);
-  Object.assign(cam, { p, r, u, f, tx, ty });
-}
-let down = null;
-canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, lx: e.clientX, d: goal, moved: false }; });
-canvas.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse') { px = e.clientX / innerWidth * 2 - 1; py = e.clientY / innerHeight * 2 - 1; }
-  if (!down) return;
-  const dx = e.clientX - down.x, dy = e.clientY - down.y;
-  if (Math.hypot(dx, dy) > 8) down.moved = true;
-  if (down.moved && e.pointerType !== 'mouse') {
-    px = clamp(px - (e.clientX - down.lx) / innerWidth * 2, -1, 1); down.lx = e.clientX;
-    if (Math.abs(dy) > 24) { auto = false; goal = clamp(down.d - dy / innerHeight * 1.4, 0, 1); }
-  }
-});
-addEventListener('pointerup', e => { if (down && !down.moved) tap(e); down = null; });
-addEventListener('pointercancel', () => { down = null; });
-canvas.addEventListener('wheel', e => { e.preventDefault(); auto = false; goal = clamp(goal + e.deltaY * .0006, 0, 1); }, { passive: false });
-addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { auto = false; goal = clamp(goal + (e.key === 'ArrowDown' ? .1 : -.1), 0, 1); }
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') px = clamp(px + (e.key === 'ArrowRight' ? .25 : -.25), -1, 1);
-  if (e.key >= '1' && e.key <= '8') toggle(+e.key - 1);
-});
-const toggle = i => { floors[i].flip = !floors[i].flip; };
-function tap(e) {
-  const a = e.clientX / innerWidth * 2 - 1, b = 1 - e.clientY / innerHeight * 2;
-  const d = [0, 1, 2].map(i => cam.f[i] + cam.r[i] * a * cam.tx + cam.u[i] * b * cam.ty);
-  const nx = cam.p[0], nz = cam.p[2], nl = Math.hypot(nx, nz), t = (nl * nl - R * nl) / -(d[0] * nx + d[2] * nz);
-  const x = cam.p[0] + d[0] * t, y = cam.p[1] + d[1] * t, z = cam.p[2] + d[2] * t;
-  const h = y * Math.cos(LEAN) + x * Math.sin(LEAN), lat = Math.abs((x - y * Math.sin(LEAN)) * nz / nl - z * nx / nl);
-  if (h < 0 || h > TOP + .4 || lat > R + .5) return;
-  let i = 0; while (i < 7 && h > Y[i + 1]) i++;
-  toggle(i);
-}
+        /* ---------- camera and controls ---------- */
+        const cam = {
+          p: [0, 0, 0],
+          r: [1, 0, 0],
+          u: [0, 1, 0],
+          f: [0, 0, -1],
+          tx: 1,
+          ty: 1,
+          vp: new Float32Array(16),
+        };
+        let dusk = calm ? 1 : 0,
+          goal = dusk,
+          auto = !calm,
+          px = 0,
+          py = 0,
+          sx = 0,
+          sy = 0,
+          time = 0;
+        const START = 0.4,
+          STEP = 0.062;
+        const floors = Array.from({ length: 8 }, () => ({
+          on: false,
+          flip: false,
+          age: 0,
+          amt: 0,
+        }));
+        function setCamera(t) {
+          const asp = (cols * cw) / (rows * ch),
+            k = calm ? 0 : 1,
+            tall = asp < 1;
+          const a = Math.sin(t * 0.06) * 0.28 * k + sx * 0.95 - 0.1,
+            D = tall ? 23.5 : 18.6 - smooth(0, 14, t) * 1.1;
+          const p = [
+            Math.sin(a) * D + 0.5,
+            1.9 + sy * -1.2 + Math.sin(t * 0.13) * 0.15 * k,
+            Math.cos(a) * D,
+          ];
+          const aim = [tall ? 0.7 : 0.1, 6.75 + sy * -0.8, 0];
+          let f = [aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]];
+          const fl = Math.hypot(...f);
+          f = f.map((v) => v / fl);
+          const rl = Math.hypot(f[0], f[2]),
+            r = [-f[2] / rl, 0, f[0] / rl];
+          const u = [
+            r[1] * f[2] - r[2] * f[1],
+            r[2] * f[0] - r[0] * f[2],
+            r[0] * f[1] - r[1] * f[0],
+          ];
+          const ty = Math.tan(((tall ? 46 : 50) * Math.PI) / 360),
+            tx = ty * asp,
+            n = 0.3,
+            fa = 400;
+          const A = (fa + n) / (n - fa),
+            B = (2 * fa * n) / (n - fa),
+            d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+            m = cam.vp;
+          for (let i = 0; i < 3; i++) {
+            m[i * 4] = r[i] / tx;
+            m[i * 4 + 1] = u[i] / ty;
+            m[i * 4 + 2] = -f[i] * A;
+            m[i * 4 + 3] = f[i];
+          }
+          m[12] = -d(r, p) / tx;
+          m[13] = -d(u, p) / ty;
+          m[14] = d(f, p) * A + B;
+          m[15] = -d(f, p);
+          Object.assign(cam, { p, r, u, f, tx, ty });
+        }
+        let down = null;
+        canvas.addEventListener("pointerdown", (e) => {
+          down = {
+            x: e.clientX,
+            y: e.clientY,
+            lx: e.clientX,
+            d: goal,
+            moved: false,
+          };
+        });
+        canvas.addEventListener("pointermove", (e) => {
+          if (e.pointerType === "mouse") {
+            px = (e.clientX / innerWidth) * 2 - 1;
+            py = (e.clientY / innerHeight) * 2 - 1;
+          }
+          if (!down) return;
+          const dx = e.clientX - down.x,
+            dy = e.clientY - down.y;
+          if (Math.hypot(dx, dy) > 8) down.moved = true;
+          if (down.moved && e.pointerType !== "mouse") {
+            px = clamp(px - ((e.clientX - down.lx) / innerWidth) * 2, -1, 1);
+            down.lx = e.clientX;
+            if (Math.abs(dy) > 24) {
+              auto = false;
+              goal = clamp(down.d - (dy / innerHeight) * 1.4, 0, 1);
+            }
+          }
+        });
+        addEventListener("pointerup", (e) => {
+          if (down && !down.moved) tap(e);
+          down = null;
+        });
+        addEventListener("pointercancel", () => {
+          down = null;
+        });
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            auto = false;
+            goal = clamp(goal + e.deltaY * 0.0006, 0, 1);
+          },
+          { passive: false },
+        );
+        addEventListener("keydown", (e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            auto = false;
+            goal = clamp(goal + (e.key === "ArrowDown" ? 0.1 : -0.1), 0, 1);
+          }
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+            px = clamp(px + (e.key === "ArrowRight" ? 0.25 : -0.25), -1, 1);
+          if (e.key >= "1" && e.key <= "8") toggle(+e.key - 1);
+        });
+        const toggle = (i) => {
+          floors[i].flip = !floors[i].flip;
+        };
+        function tap(e) {
+          const a = (e.clientX / innerWidth) * 2 - 1,
+            b = 1 - (e.clientY / innerHeight) * 2;
+          const d = [0, 1, 2].map(
+            (i) => cam.f[i] + cam.r[i] * a * cam.tx + cam.u[i] * b * cam.ty,
+          );
+          const nx = cam.p[0],
+            nz = cam.p[2],
+            nl = Math.hypot(nx, nz),
+            t = (nl * nl - R * nl) / -(d[0] * nx + d[2] * nz);
+          const x = cam.p[0] + d[0] * t,
+            y = cam.p[1] + d[1] * t,
+            z = cam.p[2] + d[2] * t;
+          const h = y * Math.cos(LEAN) + x * Math.sin(LEAN),
+            lat = Math.abs(
+              ((x - y * Math.sin(LEAN)) * nz) / nl - (z * nx) / nl,
+            );
+          if (h < 0 || h > TOP + 0.4 || lat > R + 0.5) return;
+          let i = 0;
+          while (i < 7 && h > Y[i + 1]) i++;
+          toggle(i);
+        }
 
-/* ---------- frame ---------- */
-const fl = new Float32Array(16); let glow = 0;
-function step(dt) {
-  time += dt;
-  if (auto && time > 1.2) goal = Math.min(1, goal + dt / 14);
-  dusk += (goal - dusk) * (1 - Math.exp(-dt * 3.2));
-  let sum = 0;
-  floors.forEach((f, i) => {
-    const on = (dusk > START + i * STEP) !== f.flip;
-    if (on !== f.on) { f.on = on; if (on) f.age = 0; }
-    f.age += dt; f.amt = clamp(f.amt + (on ? dt * 6 : -dt * 2.6), 0, 1); sum += f.amt;
-    fl[i * 2] = f.age; fl[i * 2 + 1] = f.amt;
-  });
-  glow += (sum / 8 * smooth(.45, .9, dusk) - glow) * (1 - Math.exp(-dt * 2));
-  const e = 1 - Math.exp(-dt * 2.6); sx += (px - sx) * e; sy += (py - sy) * e;
-  setCamera(time);
-}
-function use(P) {
-  gl.useProgram(P.p); const u = P.u;
-  if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, cam.vp);
-  if (u.uCam) gl.uniform3fv(u.uCam, cam.p);
-  if (u.uT) gl.uniform1f(u.uT, time);
-  if (u.uD) gl.uniform1f(u.uD, dusk);
-  if (u.uGlow) gl.uniform1f(u.uGlow, glow);
-  if (u['uFloor[0]']) gl.uniform2fv(u['uFloor[0]'], fl);
-  if (u.uR) { gl.uniform3fv(u.uR, cam.r); gl.uniform3fv(u.uU, cam.u); gl.uniform3fv(u.uF, cam.f); gl.uniform2f(u.uTan, cam.tx, cam.ty); }
-  return u;
-}
-const mesh = (vao, n) => { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0); };
-const many = (vao, n, c) => { gl.bindVertexArray(vao); gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0, c); };
-function draw() {
-  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneF); gl.viewport(0, 0, cols * SX, rows * SY);
-  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
-  use(stoneP); mesh(stoneV, stoneN);
-  use(treeP); many(treeV, treeN, treesI.length / 8);
-  use(groundP); mesh(groundV, groundN);
-  use(birdP); gl.bindVertexArray(birdV); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, 26);
-  gl.depthFunc(gl.LEQUAL); use(backP); gl.bindVertexArray(emptyV); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
-  if (glow > .01) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); use(beamP); many(beamV, beamN, 8); }
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(emptyV);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, cellF); gl.viewport(0, 0, cols, rows);
-  let u = use(pickP);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneT); gl.uniform1i(u.uS, 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shapeT); gl.uniform1i(u.uG, 1);
-  gl.uniform2i(u.uSub, SX, SY); gl.uniform1i(u.uCount, CHARS.length);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-  u = use(outP);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellT); gl.uniform1i(u.uC, 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlasT); gl.uniform1i(u.uA, 1);
-  gl.uniform2i(u.uCell, cw, ch); gl.uniform2f(u.uGrid, cols, rows);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.activeTexture(gl.TEXTURE0);
-}
-let last = 0, slow = 0, frames = 0, told = false;
-function frame(now) {
-  requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; last = now;
-  step(clamp(raw, .001, .05)); draw();
-  if (raw < .2 && ++frames > 30) { slow = slow * .96 + raw * .04; if (slow > .03 && SX > 2) { SX = 2; SY = 3; targets(); slow = 0; } }
-  if (!told && dusk > 3) {
-    told = true;
-    hint.textContent = touch ? say('Tap a floor to switch its light. Drag sideways to walk around, down to bring the sunset back', 'Нажми на этаж - свет погаснет. Веди вбок - обойди башню, вниз - верни закат')
-                             : say('Click a floor to switch its light. Move the mouse to walk around, scroll up to bring the sunset back', 'Нажми на этаж - свет погаснет. Веди мышкой - обойди башню, колесо вверх - верни закат');
-    hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
-  }
-}
-setCamera(0);
-requestAnimationFrame(t => { last = t; frame(t); });
-}
-</script>
-</body>
+        /* ---------- frame ---------- */
+        const fl = new Float32Array(16);
+        let glow = 0;
+        function step(dt) {
+          time += dt;
+          if (auto && time > 1.2) goal = Math.min(1, goal + dt / 14);
+          dusk += (goal - dusk) * (1 - Math.exp(-dt * 3.2));
+          let sum = 0;
+          floors.forEach((f, i) => {
+            const on = dusk > START + i * STEP !== f.flip;
+            if (on !== f.on) {
+              f.on = on;
+              if (on) f.age = 0;
+            }
+            f.age += dt;
+            f.amt = clamp(f.amt + (on ? dt * 6 : -dt * 2.6), 0, 1);
+            sum += f.amt;
+            fl[i * 2] = f.age;
+            fl[i * 2 + 1] = f.amt;
+          });
+          glow +=
+            ((sum / 8) * smooth(0.45, 0.9, dusk) - glow) *
+            (1 - Math.exp(-dt * 2));
+          const e = 1 - Math.exp(-dt * 2.6);
+          sx += (px - sx) * e;
+          sy += (py - sy) * e;
+          setCamera(time);
+        }
+        function use(P) {
+          gl.useProgram(P.p);
+          const u = P.u;
+          if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, cam.vp);
+          if (u.uCam) gl.uniform3fv(u.uCam, cam.p);
+          if (u.uT) gl.uniform1f(u.uT, time);
+          if (u.uD) gl.uniform1f(u.uD, dusk);
+          if (u.uGlow) gl.uniform1f(u.uGlow, glow);
+          if (u["uFloor[0]"]) gl.uniform2fv(u["uFloor[0]"], fl);
+          if (u.uR) {
+            gl.uniform3fv(u.uR, cam.r);
+            gl.uniform3fv(u.uU, cam.u);
+            gl.uniform3fv(u.uF, cam.f);
+            gl.uniform2f(u.uTan, cam.tx, cam.ty);
+          }
+          return u;
+        }
+        const mesh = (vao, n) => {
+          gl.bindVertexArray(vao);
+          gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0);
+        };
+        const many = (vao, n, c) => {
+          gl.bindVertexArray(vao);
+          gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0, c);
+        };
+        function draw() {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, sceneF);
+          gl.viewport(0, 0, cols * SX, rows * SY);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          use(stoneP);
+          mesh(stoneV, stoneN);
+          use(treeP);
+          many(treeV, treeN, treesI.length / 8);
+          use(groundP);
+          mesh(groundV, groundN);
+          use(birdP);
+          gl.bindVertexArray(birdV);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, 26);
+          gl.depthFunc(gl.LEQUAL);
+          use(backP);
+          gl.bindVertexArray(emptyV);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.depthFunc(gl.LESS);
+          if (glow > 0.01) {
+            gl.enable(gl.BLEND);
+            gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+            gl.depthMask(false);
+            use(beamP);
+            many(beamV, beamN, 8);
+          }
+          gl.disable(gl.BLEND);
+          gl.disable(gl.DEPTH_TEST);
+          gl.bindVertexArray(emptyV);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, cellF);
+          gl.viewport(0, 0, cols, rows);
+          let u = use(pickP);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, sceneT);
+          gl.uniform1i(u.uS, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, shapeT);
+          gl.uniform1i(u.uG, 1);
+          gl.uniform2i(u.uSub, SX, SY);
+          gl.uniform1i(u.uCount, CHARS.length);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, W, H);
+          u = use(outP);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, cellT);
+          gl.uniform1i(u.uC, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, atlasT);
+          gl.uniform1i(u.uA, 1);
+          gl.uniform2i(u.uCell, cw, ch);
+          gl.uniform2f(u.uGrid, cols, rows);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.activeTexture(gl.TEXTURE0);
+        }
+        let last = 0,
+          slow = 0,
+          frames = 0,
+          told = false;
+        function frame(now) {
+          requestAnimationFrame(frame);
+          const raw = (now - last) / 1000;
+          last = now;
+          step(clamp(raw, 0.001, 0.05));
+          draw();
+          if (raw < 0.2 && ++frames > 30) {
+            slow = slow * 0.96 + raw * 0.04;
+            if (slow > 0.03 && SX > 2) {
+              SX = 2;
+              SY = 3;
+              targets();
+              slow = 0;
+            }
+          }
+          if (!told && dusk > 3) {
+            told = true;
+            hint.textContent = touch
+              ? say(
+                  "Tap a floor to switch its light. Drag sideways to walk around, down to bring the sunset back",
+                  "Нажми на этаж - свет погаснет. Веди вбок - обойди башню, вниз - верни закат",
+                )
+              : say(
+                  "Click a floor to switch its light. Move the mouse to walk around, scroll up to bring the sunset back",
+                  "Нажми на этаж - свет погаснет. Веди мышкой - обойди башню, колесо вверх - верни закат",
+                );
+            hint.classList.add("on");
+            setTimeout(() => hint.classList.remove("on"), 6000);
+          }
+        }
+        setCamera(0);
+        requestAnimationFrame((t) => {
+          last = t;
+          frame(t);
+        });
+      }
+    </script>
+  </body>
 </html>
