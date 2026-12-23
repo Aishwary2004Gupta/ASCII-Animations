@@ -15,10 +15,10 @@ Put your copy of that picture next to this file as cover.jpg, or pass --input.
 Any other picture will still turn into moving ASCII, but the masks will not match it:
 move the points in mask_of(...) to fit your picture.
 
-python borderline_ascii.py                            -> borderline_ascii.mp4 (1080x1920, 30 fps, 19.6 s)
-python borderline_ascii.py --input my.jpg             -> uses your picture
-python borderline_ascii.py --frame 4.0 still.png      -> one still frame
-python borderline_ascii.py --art-only                 -> just the 1080x1161 picture, no black frame
+python boarderline.py                            -> borderline_ascii.mp4 (1080x1920, 30 fps, 19.6 s)
+python boarderline.py --input my.jpg             -> uses your picture
+python boarderline.py --frame 4.0 still.png      -> one still frame
+python boarderline.py --art-only                 -> just the 1080x1161 picture, no black frame
 """
 import subprocess
 import sys
@@ -29,7 +29,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def arg(name, default=None):
-    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+    if name not in sys.argv:
+        return default
+    index = sys.argv.index(name)
+    return sys.argv[index + 1] if index + 1 < len(sys.argv) else default
 
 
 W, H, ART_H = 1080, 1920, 1161
@@ -44,7 +47,21 @@ CW, CH = 8, 13                         # one character
 COLS, ROWS = W // CW, ART_H // CH + 1
 GRAINS = 420
 
-_pic = Image.open(COVER).convert("RGB")
+if COVER.is_file():
+    _pic = Image.open(COVER).convert("RGB")
+else:
+    print(f"cover not found: {COVER.name}; using a generated fallback")
+    _pic = Image.new("RGB", (W, CUT + ART_H), (88, 18, 18))
+    _draw = ImageDraw.Draw(_pic)
+    _draw.rectangle((0, 500, W, CUT + ART_H), fill=(112, 38, 34))
+    _draw.rectangle((280, 760, 460, 955), fill=(82, 137, 176))
+    _draw.polygon([(734, 884), (757, 879), (780, 889), (780, 944), (734, 944)],
+                  fill=(58, 96, 128))
+    _draw.rectangle((589, 845, 812, 1020), fill=(58, 28, 28), outline=(185, 105, 76), width=12)
+    _draw.rectangle((716, 848, 797, 958), fill=(124, 54, 44), outline=(205, 142, 98), width=6)
+    _draw.polygon([(0, 1100), (280, 977), (373, 960), (507, 963), (715, 927),
+                   (813, 958), (967, 1020), (1080, 1030), (1080, CUT + ART_H),
+                   (0, CUT + ART_H)], fill=(190, 140, 82))
 _pic = _pic.resize((W, round(_pic.height * W / _pic.width)), Image.LANCZOS)     # any size -> 1080 wide
 if _pic.height < CUT + ART_H:
     _pad = Image.new("RGB", (W, CUT + ART_H)); _pad.paste(_pic, (0, 0)); _pic = _pad
@@ -231,7 +248,14 @@ def render(t):
 
 def main():
     if "--frame" in sys.argv:
-        render(float(arg("--frame"))).save(sys.argv[sys.argv.index("--frame") + 2])
+        frame_index = sys.argv.index("--frame")
+        if frame_index + 2 >= len(sys.argv):
+            sys.exit("usage: boarderline.py --frame SECONDS OUTPUT.png")
+        try:
+            frame_time = float(sys.argv[frame_index + 1])
+        except ValueError:
+            sys.exit("frame time must be a number")
+        render(frame_time).save(sys.argv[frame_index + 2])
         return
     out = Path(__file__).with_name("borderline_ascii.mp4")
     w, h = (W, ART_H + 1) if ART_ONLY else (W, H)          # even height for the video codec
