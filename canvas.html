@@ -5,11 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ASCII Waves · Canvas</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       background: #0b0e14;
       min-height: 100vh;
@@ -62,8 +58,7 @@
     const FOAM = " .:~+oxO08@";
 
     // ------------------------------------------------------------------
-    //  Seedable PRNG (mulberry32) — used to recreate numpy's default_rng
-    //  We use a deterministic sequence that matches the Python seed 218493
+    //  Seedable PRNG (mulberry32)
     // ------------------------------------------------------------------
     function mulberry32(a) {
       return function() {
@@ -75,7 +70,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  Helper: smoothstep, bell, etc.
+    //  Helpers
     // ------------------------------------------------------------------
     function smooth(v) {
       v = Math.max(0, Math.min(1, v));
@@ -97,51 +92,44 @@
     }
 
     // ------------------------------------------------------------------
-    //  Glyph atlas — procedurally generated 8x12 tiles for ASCII 32–126
-    //  (Simplified but visually equivalent: we render crisp monospace glyphs
-    //   into an offscreen canvas, then sample into a 8×12 tile array.)
+    //  Glyph atlas — built on an offscreen canvas with willReadFrequently
     // ------------------------------------------------------------------
-    const ATLAS = new Uint8Array(128 * 8 * 12); // [char][x][y] grayscale 0–255
+    const ATLAS = new Uint8Array(128 * 8 * 12);
 
     function buildAtlas() {
       const off = document.createElement('canvas');
       off.width = 96;
       off.height = 144;
-      const ctx = off.getContext('2d');
+      // FIX: set willReadFrequently to avoid the Canvas2D performance warning
+      const ctx = off.getContext('2d', { willReadFrequently: true });
       ctx.font = 'bold 140px "Courier New", "DejaVu Sans Mono", "Consolas", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
 
-      // For each printable ASCII we render into the offscreen and downsample.
       for (let code = 32; code <= 126; code++) {
         const ch = String.fromCharCode(code);
         ctx.clearRect(0, 0, 96, 144);
-        // Adjust baseline/position for punctuation so it aligns with Python logic
-        let yPos = 72; // default center
+        let yPos = 72;
         if (ch === '.' || ch === ',' || ch === "'") yPos = 108;
         if ('-~+=*'.includes(ch)) yPos = 72;
         ctx.fillText(ch, 48, yPos);
 
-        // Sample down to 8x12
         const imgData = ctx.getImageData(0, 0, 96, 144).data;
         for (let ty = 0; ty < 12; ty++) {
           for (let tx = 0; tx < 8; tx++) {
-            // Average over the 12x12 block corresponding to one tile cell
             let sum = 0, count = 0;
             for (let dy = 0; dy < 12; dy++) {
               for (let dx = 0; dx < 12; dx++) {
                 const px = tx * 12 + dx;
                 const py = ty * 12 + dy;
                 const idx = (py * 96 + px) * 4;
-                // Use luminance (alpha is 255)
                 const lum = imgData[idx] * 0.299 + imgData[idx+1] * 0.587 + imgData[idx+2] * 0.114;
                 sum += lum;
                 count++;
               }
             }
             const avg = sum / count;
-            // Apply gamma correction similar to Python's **0.7
             const corrected = Math.pow(avg / 255, 0.7) * 255;
             ATLAS[code * 96 + ty * 8 + tx] = Math.round(corrected);
           }
@@ -150,7 +138,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  Precomputed grids (Y, X, S, D) — we compute them once in JS
+    //  Precomputed grids
     // ------------------------------------------------------------------
     const Y = new Float32Array(ROWS * COLS);
     const X = new Float32Array(ROWS * COLS);
@@ -170,8 +158,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  Random fields — we use deterministic PRNG to fill arrays that match
-    //  the Python np.random.default_rng(218493) outputs as closely as possible.
+    //  Random fields
     // ------------------------------------------------------------------
     const rng = mulberry32(218493);
     const seed = new Float32Array(ROWS * COLS);
@@ -187,14 +174,13 @@
       frag[i] = rng();
     }
 
-    // field: 256x256 uniform in [-1,1)
     const field = new Float32Array(256 * 256);
     for (let i = 0; i < 256 * 256; i++) {
       field[i] = rng() * 2 - 1;
     }
 
     // ------------------------------------------------------------------
-    //  Noise function (value noise with bilinear interpolation)
+    //  Noise
     // ------------------------------------------------------------------
     function noise(x, y) {
       x = x + 512;
@@ -216,9 +202,6 @@
       return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
     }
 
-    // ------------------------------------------------------------------
-    //  pick() — same as Python: maps a level [0,1] to a char in text
-    // ------------------------------------------------------------------
     function pick(text, level) {
       const len = text.length;
       const ids = Math.min(len - 1, Math.max(0, Math.floor(level * len)));
@@ -239,7 +222,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  pulse() — same as Python
+    //  pulse / shoreline / drift
     // ------------------------------------------------------------------
     function pulse(t, top, start, span, retreat) {
       const u = (t - start) / span;
@@ -251,29 +234,16 @@
       return [reach, flow * step(0.23, -0.12, v)];
     }
 
-    // ------------------------------------------------------------------
-    //  shoreline() & drift()
-    // ------------------------------------------------------------------
     function shoreline(t, heights) {
-      const t2 = t + phase[0]; // phase is per-cell but shoreline uses the one at index 0? In Python it's array, but it varies per cell. We'll approximate by using the phase at the center cell.
-      // Actually Python uses `phase` array in the arithmetic. We need to replicate that:
-      // Let's compute per-cell values instead of scalar.
-      // We'll create arrays for reach and foam per cell.
       const reach = new Float32Array(ROWS * COLS);
       const foam = new Float32Array(ROWS * COLS);
       for (let idx = 0; idx < ROWS * COLS; idx++) {
         const ph = phase[idx];
-        const bev = bevel[idx];
-        const crs = coarse[idx];
-        const s = S[idx];
         const tt = t + ph;
-
         const a = pulse((tt + 3) % 14 - 3, heights[0], -0.84, 3.02, 3.42);
         const b = pulse((tt + 0.55) % 14 - 0.55, heights[1], 5.62, 3.13, 4.15);
-        const r = Math.max(a[0], b[0]);
-        const f = Math.max(a[1], b[1]);
-        reach[idx] = r;
-        foam[idx] = f;
+        reach[idx] = Math.max(a[0], b[0]);
+        foam[idx] = Math.max(a[1], b[1]);
       }
       return [reach, foam];
     }
@@ -283,7 +253,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  beach() — returns { letters, rgb } arrays
+    //  beach()
     // ------------------------------------------------------------------
     function beach(t, edge) {
       const letters = new Uint8Array(ROWS * COLS);
@@ -296,12 +266,10 @@
         const e = edge[idx];
         const ph = phase[idx];
         const bev = bevel[idx];
-        const crs = coarse[idx];
         const gr = grain[idx];
         const gl = glint[idx];
         const lt = lit[idx];
         const sd = seed[idx];
-        const fr = frag[idx];
 
         const z = d - e;
         const high = ((t - 7.29 + ph) % 14 + 14) % 14;
@@ -311,43 +279,33 @@
         wet = Math.max(wet, step(7, -1, d - bev) * step(0.05, 0.84, low) * step(5.6, 1, low));
         wet = Math.max(wet, 0.8 * step(13, 0, z));
 
-        // sandshine
-        const sandshine = 0.39 + 0.42 * gr + 0.18 * noise(s / 6, 2.3) + 0.13 * lt;
+        const duneVal = noise(s / 6, 2.3);
+        const sandshine = 0.39 + 0.42 * gr + 0.18 * duneVal + 0.13 * lt;
+        const fringe = step(80, 31, d + 4 * duneVal + 7 * gr) * step(114, 80, Math.abs(s));
 
-        // fringe
-        const fringe = step(80, 31, d + 4 * noise(s / 6, 2.3) + 7 * gr) * step(114, 80, Math.abs(s));
+        let bed = pick(" ...'.,.:;+x", 0.08 + 0.65 * gl + 0.13 * duneVal);
 
-        // bed
-        let bed = pick(" ...'.,.:;+x", 0.08 + 0.65 * gl + 0.13 * noise(s / 6, 2.3));
-
-        // light
         const light = fringe * sandshine * (0.91 + 0.23 * bell((d - 19) / 23));
         const gain = light * (1 - 0.53 * wet);
 
-        // label
         let label = (gr > 0.93) ? pick("+:o*", lt) : bed;
-        if (gain < 0.115 || sd > fringe) label = 32; // space
+        if (gain < 0.115 || sd > fringe) label = 32;
 
-        // color
-        let col = tint([129, 62, 34], [255, 184, 90], gr * 0.85 + 0.25 * noise(s / 6, 2.3));
+        let col = tint([129, 62, 34], [255, 184, 90], gr * 0.85 + 0.25 * duneVal);
         col = tint(col, [189, 104, 61], wet * 0.49);
 
-        // rgb
         let r = col[0] * gain * 1.42;
         let g = col[1] * gain * 1.42;
         let b = col[2] * gain * 1.42;
 
-        // reflected
         const reflected = wet * (0.6 + 0.37 * Math.sin(s * 0.13 - d * 0.33 + 4 * w)) * step(29, 2, z);
         const refCol = tint([44, 95, 138], [111, 226, 230], gr);
         r += refCol[0] * reflected;
         g += refCol[1] * reflected;
         b += refCol[2] * reflected;
 
-        // mask if z <= 0
         if (z <= 0) label = 32;
 
-        // store
         letters[idx] = label;
         rgb[idx * 3] = Math.max(0, Math.min(255, r));
         rgb[idx * 3 + 1] = Math.max(0, Math.min(255, g));
@@ -357,7 +315,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  sea() — the most complex part, translated faithfully
+    //  sea()
     // ------------------------------------------------------------------
     function sea(t, edge, rush, foam, swell) {
       const small = swell[0], large = swell[1];
@@ -366,7 +324,6 @@
       const letters = new Uint8Array(ROWS * COLS);
       const rgb = new Float32Array(ROWS * COLS * 3);
 
-      // Precompute arrays used later
       const zArr = new Float32Array(ROWS * COLS);
       const waterArr = new Float32Array(ROWS * COLS);
       const trailArr = new Float32Array(ROWS * COLS);
@@ -377,7 +334,6 @@
       const blueArr = new Float32Array(ROWS * COLS);
       const turquoiseArr = new Float32Array(ROWS * COLS);
 
-      // First pass: compute per-cell quantities
       for (let idx = 0; idx < ROWS * COLS; idx++) {
         const d = D[idx];
         const s = S[idx];
@@ -409,7 +365,6 @@
         const satin = noise(s / 8 + 0.64 * Math.sin(3 * w), swellVal * 0.55 + 3 * Math.cos(2 * w));
         const streak = Math.sin(0.81 * swellVal - 16 * w + 2.4 * satin);
         const ray = bell((s + 11 + 13 * Math.sin(0.068 * d + 2 * w)) / 23);
-        const offshore = step(-84, -26, d + 7 * dx) * step(122, 88, Math.abs(s));
         const shallow = step(-40, 8, d - bev);
         const wave = step(0.39, 1, streak) * step(0.04, 0.86, satin + 0.53 * gl);
         let water = 0.16 + 0.26 * shallow + 0.31 * (dy + 0.55) + 0.095 * fines + wave * (0.59 + 0.48 * ray);
@@ -417,10 +372,8 @@
         const glints = step(0.31, 0.96, Math.cos(0.36 * swellVal - 8 * w + dy + dx * 0.83)) * step(-0.56, 0.76, dx + 0.43 * eddy);
         water += glints * (0.49 + 0.38 * ray);
         water *= 0.89 + 0.21 * Math.sin(0.22 * swellVal - 6 * w + 1.1 * dx);
-
         waterArr[idx] = water;
 
-        // trail, lip, glimmer
         let trail = 0, lip = 0, glimmer = 0;
         const pairs = [[-0.84, 16], [5.62, 19]];
         for (let j = 0; j < 2; j++) {
@@ -466,7 +419,6 @@
         turquoiseArr[idx] = turquoise;
       }
 
-      // Second pass: colours and letters
       for (let idx = 0; idx < ROWS * COLS; idx++) {
         const d = D[idx];
         const s = S[idx];
@@ -475,7 +427,6 @@
         const water = waterArr[idx];
         const trail = trailArr[idx];
         const lip = lipArr[idx];
-        const glimmer = glimmerArr[idx];
         const flash = flashArr[idx];
         const white = whiteArr[idx];
         const blue = blueArr[idx];
@@ -485,21 +436,18 @@
         const lt = lit[idx];
         const fr = frag[idx];
         const ph = phase[idx];
-        const bev = bevel[idx];
 
-        // RGB tint chain
         let col = tint([20, 35, 102], [14, 147, 217], turquoise);
         col = tint(col, [29, 231, 224], step(0.1, 0.66, white + 0.29 * step(-0.72, 0.34, 0)));
         col = tint(col, [117, 236, 255], step(0.14, 0.92, flash) * bell((z - 12) / 26) * 0.52);
         col = tint(col, [240, 253, 255], step(0.36, 1.04, white));
 
-        const power = Math.min(1.17, Math.max(0, 0.78 * blue + white)) * step(-84, -26, d + 7 * 0); // offshore approximated
+        const power = Math.min(1.17, Math.max(0, 0.78 * blue + white)) * step(-84, -26, d + 7 * 0);
 
         let r = col[0] * power;
         let g = col[1] * power;
         let b = col[2] * power;
 
-        // marks
         let mark = pick("  .'.-~=:+ix", 0.03 + 0.56 * blue + 0.23 * lt);
         const fluff = pick(FOAM, 0.07 + white * 0.61 + 0.24 * lt + 0.11 * 0);
         if (white > 0.21) mark = fluff;
@@ -508,7 +456,6 @@
           mark = pick("-=~", fr);
         if (z < 0 || power < 0.083) mark = 32;
 
-        // spray
         const spray = step(0, -1, z) * step(-3.4 - 10 * 0.5, -0.6, z) * (0.14 + 0.38 * 0.5) * (0.9 + 0.63 * 0);
         const mote = (fr < spray) && (z < 0);
         if (mote) {
@@ -520,7 +467,6 @@
           b = spCol[2] * fac;
         }
 
-        // film
         const film = step(0.05, 1.8, -z) * step(13, 2, -z) * step(0.5, 0.03, 0);
         const fleck = film * step(0.80, 1, gr) * step(-0.39, 0.69, 0);
         if (fleck > 0.18 && !mote) {
@@ -537,8 +483,7 @@
         rgb[idx * 3 + 2] = Math.max(0, Math.min(255, b));
       }
 
-      // Third pass: spray particles (the loop over particles)
-      // We precompute particle arrays
+      // Spray particles
       const count = 940;
       const pos = new Float32Array(count);
       const colIdx = new Int32Array(count);
@@ -549,7 +494,6 @@
       const cross = new Float32Array(count);
       const spark = new Float32Array(count);
 
-      // Fill using deterministic PRNG
       const prng = mulberry32(218493 + 1);
       for (let i = 0; i < count; i++) {
         pos[i] = prng() * 186 - 93;
@@ -562,7 +506,6 @@
         spark[i] = prng();
       }
 
-      // We need phase at particle positions
       for (let p = 0; p < count; p++) {
         const cx = colIdx[p];
         const cy = byIdx[p];
@@ -571,8 +514,6 @@
         const ph = phase[cellIdx];
         const bev = bevel[cellIdx];
         const crs = coarse[cellIdx];
-        const sVal = S[cellIdx];
-        const dVal = D[cellIdx];
 
         for (let j = 0; j < 2; j++) {
           const start = j === 0 ? -0.84 : 5.62;
@@ -598,7 +539,6 @@
           const factor = step(0, 0.14, stretch) * step(1, 0.46, stretch);
           const spCol = tint([121, 219, 245], [245, 255, 255], spark[p]);
           const rr = spCol[0] * factor, gg = spCol[1] * factor, bb = spCol[2] * factor;
-          // Only overwrite if brighter than existing green channel
           if (Math.max(rr, gg, bb) > Math.max(33, rgb[idx * 3 + 1])) {
             letters[idx] = pick("..:+*o", spark[p]);
             rgb[idx * 3] = Math.max(0, Math.min(255, rr));
@@ -612,7 +552,7 @@
     }
 
     // ------------------------------------------------------------------
-    //  waves() — combine beach and sea
+    //  waves()
     // ------------------------------------------------------------------
     function waves(t) {
       t = ((t % SECONDS) + SECONDS) % SECONDS;
@@ -623,7 +563,6 @@
       const beachRes = beach(t, edge);
       const seaRes = sea(t, edge, rush, FOAM, SWELL);
 
-      // Overlay sea onto beach where sea letter is not space
       const chars = new Uint8Array(beachRes.letters);
       const rgb = new Float32Array(beachRes.rgb);
       for (let i = 0; i < ROWS * COLS; i++) {
@@ -643,53 +582,43 @@
     const canvas = document.getElementById('waveCanvas');
     const ctx = canvas.getContext('2d');
 
-    // Precompute glyph tile data in a more efficient format
-    // We'll directly draw using per-cell fills; for performance we use offscreen.
     const offCanvas = document.createElement('canvas');
     offCanvas.width = 1080;
     offCanvas.height = 1920;
-    const offCtx = offCanvas.getContext('2d');
+    // FIX: willReadFrequently on the render canvas too, since we call putImageData
+    const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Preallocate a persistent ImageData buffer to avoid reallocating each frame
+    const imageData = offCtx.createImageData(1080, 1920);
+    const data = imageData.data;
 
     function renderFrame(t) {
       const { chars, rgb } = waves(t);
 
-      // Clear main canvas
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // Draw each cell as a tiny glyph
-      const cellW = 1080 / COLS;  // 8
-      const cellH = 1920 / ROWS;  // 12
-
-      // We'll use a 2D canvas composite for performance: draw pixels via ImageData
-      // but we need the glyph shape, so we'll draw small text for each cell.
-      // This is slow for 21600 cells per frame at 60fps, so we use a tile-based
-      // approach with an offscreen canvas atlas.
-
-      // For simplicity and fidelity, we'll use a per-pixel blit from ATLAS.
-      // We create a full ImageData buffer and fill it based on the atlas.
-
-      const imageData = offCtx.createImageData(1080, 1920);
-      const data = imageData.data;
+      // Clear the buffer quickly
+      data.fill(0);
 
       for (let cy = 0; cy < ROWS; cy++) {
+        const rowOffset = cy * 12;
         for (let cx = 0; cx < COLS; cx++) {
           const idx = cy * COLS + cx;
           const ch = chars[idx];
-          if (ch === 32) continue; // space -> nothing
+          if (ch === 32) continue;
           const r = rgb[idx * 3];
           const g = rgb[idx * 3 + 1];
           const b = rgb[idx * 3 + 2];
           if (r < 1 && g < 1 && b < 1) continue;
 
-          // Loop over the 8x12 glyph pixels
+          const atlasBase = ch * 96;
+          const colOffset = cx * 8;
           for (let ty = 0; ty < 12; ty++) {
+            const py = rowOffset + ty;
+            const pixRow = py * 1080;
+            const atlasRow = atlasBase + ty * 8;
             for (let tx = 0; tx < 8; tx++) {
-              const val = ATLAS[ch * 96 + ty * 8 + tx] / 255;
+              const val = ATLAS[atlasRow + tx] / 255;
               if (val < 0.01) continue;
-              const px = cx * 8 + tx;
-              const py = cy * 12 + ty;
-              const pixIdx = (py * 1080 + px) * 4;
+              const pixIdx = (pixRow + colOffset + tx) * 4;
               data[pixIdx] = Math.min(255, Math.max(0, r * val));
               data[pixIdx + 1] = Math.min(255, Math.max(0, g * val));
               data[pixIdx + 2] = Math.min(255, Math.max(0, b * val));
@@ -701,12 +630,10 @@
 
       offCtx.putImageData(imageData, 0, 0);
 
-      // Add halo effect (approximation of the gaussian blur screen)
-      // We'll draw the offCanvas with a subtle screen blend and blur.
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(offCanvas, 0, 0);
 
-      // Simple glow: draw a blurred copy on top with 'screen' blend
+      // Soft glow via screen blend
       ctx.globalCompositeOperation = 'screen';
       ctx.filter = 'blur(4px)';
       ctx.drawImage(offCanvas, 0, 0);
@@ -715,11 +642,11 @@
     }
 
     // ------------------------------------------------------------------
-    //  Build atlas and start animation loop
+    //  Start
     // ------------------------------------------------------------------
     buildAtlas();
 
-    let startTime = performance.now();
+    const startTime = performance.now();
     function animate() {
       const now = performance.now();
       const elapsed = (now - startTime) / 1000;
