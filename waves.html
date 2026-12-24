@@ -6,24 +6,37 @@
 <title>ASCII Waves</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
     background: #0b0e14;
-    min-height: 100vh;
+    font-family: monospace;
+  }
+  body {
     display: flex;
     justify-content: center;
     align-items: center;
-    font-family: monospace;
   }
   .frame {
     background: #1a1e26;
-    padding: 16px;
-    border-radius: 24px;
+    padding: 12px;
+    border-radius: 20px;
     box-shadow: 0 20px 40px rgba(0,0,0,.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100vw;
+    max-height: 100vh;
   }
   canvas {
     display: block;
-    width: 540px;
-    height: 960px;
+    /* Fit within viewport while preserving 9:16 aspect ratio */
+    width: auto;
+    height: auto;
+    max-width: calc(100vw - 48px);
+    max-height: calc(100vh - 80px);
+    aspect-ratio: 9 / 16;
     border-radius: 12px;
     background: #000;
   }
@@ -34,6 +47,7 @@
     text-align: right;
     margin-top: 8px;
     text-transform: uppercase;
+    width: 100%;
   }
 </style>
 </head>
