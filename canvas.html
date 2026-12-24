@@ -1,662 +1,488 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ASCII Waves · Canvas</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #0b0e14;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-family: 'Courier New', Courier, monospace;
-    }
-    .frame {
-      background: #1a1e26;
-      padding: 16px 16px 12px 16px;
-      border-radius: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-    }
-    canvas {
-      display: block;
-      width: 540px;
-      height: 960px;
-      border-radius: 12px;
-      background: #11141c;
-      box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);
-    }
-    .status {
-      color: #7f8c9b;
-      font-size: 11px;
-      letter-spacing: 1px;
-      text-align: right;
-      margin-top: 8px;
-      padding-right: 4px;
-      text-transform: uppercase;
-      font-weight: 500;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII Waves</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0b0e14;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: monospace;
+  }
+  .frame {
+    background: #1a1e26;
+    padding: 16px;
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0,0,0,.8);
+  }
+  canvas {
+    display: block;
+    width: 540px;
+    height: 960px;
+    border-radius: 12px;
+    background: #000;
+  }
+  .status {
+    color: #7f8c9b;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-align: right;
+    margin-top: 8px;
+    text-transform: uppercase;
+  }
+</style>
 </head>
 <body>
 <div class="frame">
-  <canvas id="waveCanvas" width="1080" height="1920"></canvas>
+  <canvas id="waveCanvas" width="540" height="960"></canvas>
   <div class="status">ASCII · WAVES · 14s loop</div>
 </div>
 <script>
-  (function() {
-    // ------------------------------------------------------------------
-    //  Configuration — matches the Python constants exactly
-    // ------------------------------------------------------------------
-    const FPS = 60;
-    const SECONDS = 14;
-    const COLS = 135;
-    const ROWS = 160;
-    const SWELL = [2, 47];
-    const FOAM = " .:~+oxO08@";
+(function () {
+  "use strict";
 
-    // ------------------------------------------------------------------
-    //  Seedable PRNG (mulberry32)
-    // ------------------------------------------------------------------
-    function mulberry32(a) {
-      return function() {
-        a |= 0; a = a + 0x6D2B79F5 | 0;
-        let t = Math.imul(a ^ a >>> 15, 1 | a);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
-      };
+  // ---------- constants ----------
+  const SECONDS = 14;
+  const COLS = 135;
+  const ROWS = 160;
+  const SWELL = [2, 47];
+  const FOAM = " .:~+oxO08@";
+
+  // Draw at half resolution for speed; CSS scales it up.
+  const W = 540, H = 960;
+  const CELL_W = W / COLS;   // 4 px
+  const CELL_H = H / ROWS;   // 6 px
+
+  // ---------- deterministic PRNG ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- math helpers ----------
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+  const step = (a, b, v) => smooth((v - a) / (b - a));
+  const bell = x => Math.exp(-x * x);
+  const tint = (a, b, v) => {
+    v = clamp(v, 0, 1);
+    return [
+      a[0] + (b[0] - a[0]) * v,
+      a[1] + (b[1] - a[1]) * v,
+      a[2] + (b[2] - a[2]) * v
+    ];
+  };
+  const pick = (text, level) => {
+    const ids = Math.min(text.length - 1, Math.max(0, Math.floor(level * text.length)));
+    return text.charCodeAt(ids);
+  };
+
+  // ---------- precomputed grids ----------
+  const N = ROWS * COLS;
+  const S = new Float32Array(N);
+  const D = new Float32Array(N);
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x;
+      const xv = x - 67;
+      const yv = (y - 79.5) * 1.5;
+      S[i] = 0.607 * xv - 0.795 * yv;
+      D[i] = 0.795 * xv + 0.607 * yv;
     }
+  }
 
-    // ------------------------------------------------------------------
-    //  Helpers
-    // ------------------------------------------------------------------
-    function smooth(v) {
-      v = Math.max(0, Math.min(1, v));
-      return v * v * (3 - 2 * v);
+  // ---------- random fields ----------
+  const rng = mulberry32(218493);
+  const seed = new Float32Array(N);
+  const grain = new Float32Array(N);
+  const glint = new Float32Array(N);
+  const lit = new Float32Array(N);
+  const frag = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    seed[i] = rng();
+    grain[i] = rng();
+    glint[i] = rng();
+    lit[i] = rng();
+    frag[i] = rng();
+  }
+
+  const field = new Float32Array(256 * 256);
+  for (let i = 0; i < field.length; i++) field[i] = rng() * 2 - 1;
+
+  // ---------- noise ----------
+  function noise(x, y) {
+    x += 512; y += 512;
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const i0 = xi & 255, i1 = (xi + 1) & 255;
+    const j0 = yi & 255, j1 = (yi + 1) & 255;
+    const a = field[j0 * 256 + i0], b = field[j0 * 256 + i1];
+    const c = field[j1 * 256 + i0], d = field[j1 * 256 + i1];
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  }
+
+  // ---------- precomputed bevel / phase / coarse ----------
+  const bevel = new Float32Array(N);
+  const phase = new Float32Array(N);
+  const coarse = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const s = S[i];
+    bevel[i] = 3.8 * Math.sin(0.083 * s + 0.6) + 2.7 * Math.sin(0.141 * s - 1.7) + 2.3 * noise(s / 14, 4.1);
+    phase[i] = 0.0049 * s + 0.16 * Math.sin(s * 0.056 + 1.7) + 0.033 * Math.sin(s * 0.3);
+    coarse[i] = noise(s / 6, 2.3);
+  }
+
+  // ---------- pulse / shoreline ----------
+  function pulse(t, top, start, span, retreat) {
+    const u = (t - start) / span;
+    const flow = step(-0.25, 0.22, u);
+    const up = 1 - Math.pow(Math.max(0, 1 - u), 1.72);
+    const v = (t - start - span) / retreat;
+    const fall = step(0, 1.1, v);
+    const reach = -17 + (top + 17) * flow * (up - fall);
+    return [reach, flow * step(0.23, -0.12, v)];
+  }
+
+  const edge = new Float32Array(N);
+  const rush = new Float32Array(N);
+
+  function computeShoreline(t) {
+    for (let i = 0; i < N; i++) {
+      const tt = t + phase[i];
+      const a = pulse((tt + 3) % 14 - 3, SWELL[0], -0.84, 3.02, 3.42);
+      const b = pulse((tt + 0.55) % 14 - 0.55, SWELL[1], 5.62, 3.13, 4.15);
+      edge[i] = Math.max(a[0], b[0]);
+      rush[i] = Math.max(a[1], b[1]);
     }
-    function step(a, b, v) {
-      return smooth((v - a) / (b - a));
+  }
+
+  // ---------- reusable output buffers ----------
+  const chars = new Uint8Array(N);
+  const rgbR = new Float32Array(N);
+  const rgbG = new Float32Array(N);
+  const rgbB = new Float32Array(N);
+
+  const seaChars = new Uint8Array(N);
+  const seaR = new Float32Array(N);
+  const seaG = new Float32Array(N);
+  const seaB = new Float32Array(N);
+
+  // ---------- beach ----------
+  function drawBeach(t) {
+    const w = 2 * Math.PI * t / 14;
+    for (let i = 0; i < N; i++) {
+      const d = D[i], s = S[i], ph = phase[i], bev = bevel[i];
+      const gr = grain[i], gl = glint[i], lt = lit[i], sd = seed[i];
+      const z = d - edge[i];
+
+      const high = ((t - 7.29 + ph) % 14 + 14) % 14;
+      const low = ((t - 1.12 + ph) % 14 + 14) % 14;
+
+      let wet = step(0.2, 1.19, high) * step(8.4, 1, high) * step(52, 41, d - bev);
+      wet = Math.max(wet, step(7, -1, d - bev) * step(0.05, 0.84, low) * step(5.6, 1, low));
+      wet = Math.max(wet, 0.8 * step(13, 0, z));
+
+      const dune = coarse[i];
+      const sandshine = 0.39 + 0.42 * gr + 0.18 * dune + 0.13 * lt;
+      const fringe = step(80, 31, d + 4 * dune + 7 * gr) * step(114, 80, Math.abs(s));
+      const bed = pick(" ...'.,.:;+x", 0.08 + 0.65 * gl + 0.13 * dune);
+
+      const light = fringe * sandshine * (0.91 + 0.23 * bell((d - 19) / 23));
+      const gain = light * (1 - 0.53 * wet);
+
+      let label = gr > 0.93 ? pick("+:o*", lt) : bed;
+      if (gain < 0.115 || sd > fringe) label = 32;
+
+      let col = tint([129, 62, 34], [255, 184, 90], gr * 0.85 + 0.25 * dune);
+      col = tint(col, [189, 104, 61], wet * 0.49);
+
+      let r = col[0] * gain * 1.42;
+      let g = col[1] * gain * 1.42;
+      let b = col[2] * gain * 1.42;
+
+      const reflected = wet * (0.6 + 0.37 * Math.sin(s * 0.13 - d * 0.33 + 4 * w)) * step(29, 2, z);
+      const refCol = tint([44, 95, 138], [111, 226, 230], gr);
+      r += refCol[0] * reflected;
+      g += refCol[1] * reflected;
+      b += refCol[2] * reflected;
+
+      if (z <= 0) label = 32;
+
+      chars[i] = label;
+      rgbR[i] = clamp(r, 0, 255);
+      rgbG[i] = clamp(g, 0, 255);
+      rgbB[i] = clamp(b, 0, 255);
     }
-    function bell(x) {
-      return Math.exp(-x * x);
-    }
-    function tint(a, b, v) {
-      v = Math.max(0, Math.min(1, v));
-      return [
-        a[0] + (b[0] - a[0]) * v,
-        a[1] + (b[1] - a[1]) * v,
-        a[2] + (b[2] - a[2]) * v
-      ];
-    }
+  }
 
-    // ------------------------------------------------------------------
-    //  Glyph atlas — built on an offscreen canvas with willReadFrequently
-    // ------------------------------------------------------------------
-    const ATLAS = new Uint8Array(128 * 8 * 12);
+  // ---------- sea ----------
+  function drawSea(t) {
+    const w = 2 * Math.PI * t / 14;
+    const small = SWELL[0], large = SWELL[1];
 
-    function buildAtlas() {
-      const off = document.createElement('canvas');
-      off.width = 96;
-      off.height = 144;
-      // FIX: set willReadFrequently to avoid the Canvas2D performance warning
-      const ctx = off.getContext('2d', { willReadFrequently: true });
-      ctx.font = 'bold 140px "Courier New", "DejaVu Sans Mono", "Consolas", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < N; i++) {
+      const d = D[i], s = S[i], e = edge[i];
+      const ph = phase[i], bev = bevel[i], crs = coarse[i];
+      const gr = grain[i], gl = glint[i], lt = lit[i], fr = frag[i];
+      const ru = rush[i];
 
-      for (let code = 32; code <= 126; code++) {
-        const ch = String.fromCharCode(code);
-        ctx.clearRect(0, 0, 96, 144);
-        let yPos = 72;
-        if (ch === '.' || ch === ',' || ch === "'") yPos = 108;
-        if ('-~+=*'.includes(ch)) yPos = 72;
-        ctx.fillText(ch, 48, yPos);
+      const z = e - d;
 
-        const imgData = ctx.getImageData(0, 0, 96, 144).data;
-        for (let ty = 0; ty < 12; ty++) {
-          for (let tx = 0; tx < 8; tx++) {
-            let sum = 0, count = 0;
-            for (let dy = 0; dy < 12; dy++) {
-              for (let dx = 0; dx < 12; dx++) {
-                const px = tx * 12 + dx;
-                const py = ty * 12 + dy;
-                const idx = (py * 96 + px) * 4;
-                const lum = imgData[idx] * 0.299 + imgData[idx+1] * 0.587 + imgData[idx+2] * 0.114;
-                sum += lum;
-                count++;
-              }
-            }
-            const avg = sum / count;
-            const corrected = Math.pow(avg / 255, 0.7) * 255;
-            ATLAS[code * 96 + ty * 8 + tx] = Math.round(corrected);
-          }
-        }
+      const q = s + 0.85 * Math.sin(0.47 * d - 4 * w) + 1.93 * Math.sin(d * 0.21 + 2 * w + s * 0.16);
+      const advect = step(-52, -7, d) * 0.74 + 0.12;
+      const v = d - advect * e + 0.065 * d * Math.sin(s * 0.069 + 2 * w);
+      const dx = noise(q * 0.124 + 1.12 * Math.cos(2 * w), v * 0.103 + 1.07 * Math.sin(2 * w));
+      const dy = noise(q * 0.084 - 1.7 * Math.sin(w), v * 0.137 + 1.2 * Math.cos(w));
+      const p = q + dx * 4;
+      const rr = v + dy * 3.6;
+      const eddy = noise(0.25 * p + Math.sin(w), rr * 0.27 - Math.cos(2 * w));
+      const fines = noise(p * 0.59 + Math.cos(3 * w), rr * 0.54 + Math.sin(2 * w));
+      const lace = Math.abs(eddy + 0.24 * fines + 0.37 * dx);
+      const net = step(0.27, 0.015, lace);
+
+      const swellVal = d + 0.9 * Math.sin(s * 0.51 - 3 * w) + 2.4 * Math.sin(0.094 * s + 3 * w) + 1.08 * crs;
+      const satin = noise(s / 8 + 0.64 * Math.sin(3 * w), swellVal * 0.55 + 3 * Math.cos(2 * w));
+      const streak = Math.sin(0.81 * swellVal - 16 * w + 2.4 * satin);
+      const ray = bell((s + 11 + 13 * Math.sin(0.068 * d + 2 * w)) / 23);
+      const offshore = step(-84, -26, d + 7 * dx) * step(122, 88, Math.abs(s));
+      const shallow = step(-40, 8, d - bev);
+      const wave = step(0.39, 1, streak) * step(0.04, 0.86, satin + 0.53 * gl);
+      let water = 0.16 + 0.26 * shallow + 0.31 * (dy + 0.55) + 0.095 * fines + wave * (0.59 + 0.48 * ray);
+
+      const glints = step(0.31, 0.96, Math.cos(0.36 * swellVal - 8 * w + dy + dx * 0.83)) * step(-0.56, 0.76, dx + 0.43 * eddy);
+      water += glints * (0.49 + 0.38 * ray);
+      water *= 0.89 + 0.21 * Math.sin(0.22 * swellVal - 6 * w + 1.1 * dx);
+
+      let trail = 0, lip = 0, glimmer = 0;
+      for (let j = 0; j < 2; j++) {
+        const start = j === 0 ? -0.84 : 5.62;
+        const speed = j === 0 ? 16 : 19;
+        const a = ((t + ph - start + 8) % 14 + 14) % 14 - 8;
+        const center = -17 + speed * a + bev * 0.75 + 2.3 * Math.sin(s * 0.15 - 3 * w + j) + 1.5 * crs;
+        const dz = center - d + eddy * 1.7 + fines * 0.7;
+        const rising = step(-4.2, -1, a) * step(0.76, -0.04, a);
+        const wake = step(0.08, -0.2, a) * step(-5, -0.5, a);
+        trail += wake * (0.45 * bell((dz + 3) / 7) + 0.31 * bell((dz + 19) / 3.7));
+        const bright = step(-1.15, -0.84, a - Math.abs(s + 16) * 0.007);
+        lip += rising * bell(dz / (1.8 + 3.2 * bright)) * (0.39 + 1.12 * bright);
+        glimmer += step(-0.34, 0.03, a - Math.abs(s + 16) * 0.008) * step(2.44, 0.77, a);
       }
+
+      const arrival = 5.68 + 0.0077 * Math.abs(s + 13) + 0.062 * Math.sin(s * 0.19);
+      const flash = step(-0.08, 0.17, t - arrival) * step(2.37, 0.32, t - arrival);
+      const energy = (0.26 + 0.74 * ru) * (0.70 + 0.60 * glimmer) + 0.59 * flash;
+
+      const band = bell((z - 1.2) / 2.35);
+      const bubbly = step(-0.5, 2, z) * bell((z - 5) / (7 + 9 * ru + 5 * dy));
+      const veil = bell((z - 11 - 4 * dx - 2 * dy) / (13 + 6 * ru));
+      const pocket = step(0.18, 0.73, lace - 0.28 * fines);
+      const tidepool = step(-0.72, 0.34, dy + 0.43 * dx + 0.13 * eddy);
+      const cord = bell((z - 17 - 7 * dx - 3 * eddy) / (2 + 1.6 * dy));
+
+      let white = band * (0.71 + 0.43 * energy + 0.22 * gr) + bubbly * (0.34 + 0.60 * energy) * (1 - 0.88 * pocket);
+      white += veil * (0.35 + 0.42 * energy) * (1.08 * net + 0.48 * eddy + 0.44 * dy);
+      white += cord * tidepool * (0.29 + 0.45 * ru) + lip + 0.22 * step(0.86, 1.5, water);
+      white *= clamp(0.76 + 0.52 * eddy + 0.33 * fines + 0.42 * net + 0.34 * gl, 0.12, 1.44);
+      white += flash * bell((z - 6) / 11) * (0.59 * net + 0.18 + 0.25 * eddy);
+      white = Math.max(0, white);
+
+      let blue = water + 0.86 * trail + bell((z - 5) / 19) * (0.35 + 0.21 * energy) + lip * 0.31;
+      blue *= 1 - 0.57 * pocket * veil;
+
+      const turquoise = step(0.09, 1.2, 0.16 + 0.21 * dy + blue * 0.74);
+
+      let col = tint([20, 35, 102], [14, 147, 217], turquoise);
+      col = tint(col, [29, 231, 224], step(0.1, 0.66, white + 0.29 * tidepool));
+      col = tint(col, [117, 236, 255], step(0.14, 0.92, flash) * bell((z - 12) / 26) * 0.52);
+      col = tint(col, [240, 253, 255], step(0.36, 1.04, white));
+
+      const power = clamp(0.78 * blue + white, 0, 1.17) * offshore;
+      let r = col[0] * power, g = col[1] * power, b = col[2] * power;
+
+      let mark = pick("  .'.-~=:+ix", 0.03 + 0.56 * blue + 0.23 * lt);
+      const fluff = pick(FOAM, 0.07 + white * 0.61 + 0.24 * lt + 0.11 * fines);
+      if (white > 0.21) mark = fluff;
+      if (white > 0.87 && fr < 0.51) mark = pick("oO8@%#*", gl);
+      if (white < 0.11 && streak > 0.37 && blue > 0.48) mark = pick("-=~", fr);
+      if (z < 0 || power < 0.083) mark = 32;
+
+      const spray = step(0, -1, z) * step(-3.4 - 10 * energy, -0.6, z) * (0.14 + 0.38 * energy) * (0.9 + 0.63 * eddy);
+      const mote = fr < spray && z < 0;
+      if (mote) {
+        mark = pick(".:+*o", gr);
+        const fac = step(-0.01, 0.09, spray - fr);
+        const spCol = tint([37, 141, 187], [231, 255, 253], gr);
+        r = spCol[0] * fac; g = spCol[1] * fac; b = spCol[2] * fac;
+      }
+
+      const film = step(0.05, 1.8, -z) * step(13, 2, -z) * step(0.5, 0.03, ru);
+      const fleck = film * step(0.80, 1, gr) * step(-0.39, 0.69, dy + 0.35 * eddy);
+      if (fleck > 0.18 && !mote) {
+        mark = pick(".:o+", lt);
+        const filmCol = tint([61, 127, 158], [167, 236, 255], fleck);
+        r = filmCol[0]; g = filmCol[1]; b = filmCol[2];
+      }
+
+      seaChars[i] = mark;
+      seaR[i] = clamp(r, 0, 255);
+      seaG[i] = clamp(g, 0, 255);
+      seaB[i] = clamp(b, 0, 255);
     }
+  }
 
-    // ------------------------------------------------------------------
-    //  Precomputed grids
-    // ------------------------------------------------------------------
-    const Y = new Float32Array(ROWS * COLS);
-    const X = new Float32Array(ROWS * COLS);
-    const S = new Float32Array(ROWS * COLS);
-    const D = new Float32Array(ROWS * COLS);
+  // ---------- spray particles (simplified, visible) ----------
+  const PCOUNT = 400;
+  const pPos = new Float32Array(PCOUNT);
+  const pCol = new Int32Array(PCOUNT);
+  const pBy = new Int32Array(PCOUNT);
+  const pEmit = new Float32Array(PCOUNT);
+  const pLife = new Float32Array(PCOUNT);
+  const pKick = new Float32Array(PCOUNT);
+  const pCross = new Float32Array(PCOUNT);
+  const pSpark = new Float32Array(PCOUNT);
+  {
+    const prng = mulberry32(218493 + 1);
+    for (let i = 0; i < PCOUNT; i++) {
+      pPos[i] = prng() * 186 - 93;
+      pCol[i] = Math.round(0.607 * pPos[i] + 67);
+      pBy[i] = Math.round(-0.795 * pPos[i] / 1.5 + 79.5);
+      pEmit[i] = 0.24 + 1.96 * Math.pow(prng(), 1.36);
+      pLife[i] = 0.23 + 0.4 * prng();
+      pKick[i] = 6 + 26 * prng();
+      pCross[i] = -11 + 22 * prng();
+      pSpark[i] = prng();
+    }
+  }
 
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
+  function drawSpray(t) {
+    for (let p = 0; p < PCOUNT; p++) {
+      const cx = pCol[p], cy = pBy[p];
+      if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue;
+      const cellIdx = cy * COLS + cx;
+      const ph = phase[cellIdx], bev = bevel[cellIdx], crs = coarse[cellIdx];
+
+      for (let j = 0; j < 2; j++) {
+        const start = j === 0 ? -0.84 : 5.62;
+        const top = j === 0 ? SWELL[0] + 17 : SWELL[1] + 17;
+        const span = j === 0 ? 3.02 : 3.13;
+        const age = ((t - start - pEmit[p] + 3) % 14 + 14) % 14 - 3;
+        if (age <= 0 || age >= pLife[p]) continue;
+        const a = age;
+        const location = pEmit[p] + ph;
+        const theta = 2 * Math.PI * (location + start) / 14;
+        const flow = step(-0.25, 0.22, location / span);
+        const run = -17 + top * flow * (1 - Math.pow(Math.max(0, 1 - location / span), 1.72));
+        const head = run + bev + 2.5 * Math.sin(0.23 * pPos[p] + 2 * theta) + 1.2 * Math.sin(0.59 * pPos[p] - 4 * theta) + 1.6 * crs;
+        const speed = top * 1.72 * Math.pow(Math.max(0, 1 - location / span), 0.72) / span;
+        const stretch = a / pLife[p];
+        const d = head + a * (speed * 0.80 + pKick[p]) * (1 - 0.36 * stretch);
+        const across = pPos[p] + a * pCross[p];
+        const x = Math.round(0.607 * across + 0.795 * d + 67);
+        const y = Math.round((-0.795 * across + 0.607 * d - 27 * a * (pLife[p] - a)) / 1.5 + 79.5);
+        if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue;
         const idx = y * COLS + x;
-        const xv = x - 67;
-        const yv = (y - 79.5) * 1.5;
-        X[idx] = xv;
-        Y[idx] = yv;
-        S[idx] = 0.607 * xv - 0.795 * yv;
-        D[idx] = 0.795 * xv + 0.607 * yv;
-      }
-    }
-
-    // ------------------------------------------------------------------
-    //  Random fields
-    // ------------------------------------------------------------------
-    const rng = mulberry32(218493);
-    const seed = new Float32Array(ROWS * COLS);
-    const grain = new Float32Array(ROWS * COLS);
-    const glint = new Float32Array(ROWS * COLS);
-    const lit = new Float32Array(ROWS * COLS);
-    const frag = new Float32Array(ROWS * COLS);
-    for (let i = 0; i < ROWS * COLS; i++) {
-      seed[i] = rng();
-      grain[i] = rng();
-      glint[i] = rng();
-      lit[i] = rng();
-      frag[i] = rng();
-    }
-
-    const field = new Float32Array(256 * 256);
-    for (let i = 0; i < 256 * 256; i++) {
-      field[i] = rng() * 2 - 1;
-    }
-
-    // ------------------------------------------------------------------
-    //  Noise
-    // ------------------------------------------------------------------
-    function noise(x, y) {
-      x = x + 512;
-      y = y + 512;
-      const xi = Math.floor(x);
-      const yi = Math.floor(y);
-      const xf = x - xi;
-      const yf = y - yi;
-      const u = xf * xf * (3 - 2 * xf);
-      const v = yf * yf * (3 - 2 * yf);
-      const i0 = xi & 255;
-      const i1 = (xi + 1) & 255;
-      const j0 = yi & 255;
-      const j1 = (yi + 1) & 255;
-      const a = field[j0 * 256 + i0];
-      const b = field[j0 * 256 + i1];
-      const c = field[j1 * 256 + i0];
-      const d = field[j1 * 256 + i1];
-      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-    }
-
-    function pick(text, level) {
-      const len = text.length;
-      const ids = Math.min(len - 1, Math.max(0, Math.floor(level * len)));
-      return text.charCodeAt(ids);
-    }
-
-    // ------------------------------------------------------------------
-    //  Precomputed bevel, phase, coarse
-    // ------------------------------------------------------------------
-    const bevel = new Float32Array(ROWS * COLS);
-    const phase = new Float32Array(ROWS * COLS);
-    const coarse = new Float32Array(ROWS * COLS);
-    for (let idx = 0; idx < ROWS * COLS; idx++) {
-      const s = S[idx];
-      bevel[idx] = 3.8 * Math.sin(0.083 * s + 0.6) + 2.7 * Math.sin(0.141 * s - 1.7) + 2.3 * noise(s / 14, 4.1);
-      phase[idx] = 0.0049 * s + 0.16 * Math.sin(s * 0.056 + 1.7) + 0.033 * Math.sin(s * 0.3);
-      coarse[idx] = noise(s / 6, 2.3);
-    }
-
-    // ------------------------------------------------------------------
-    //  pulse / shoreline / drift
-    // ------------------------------------------------------------------
-    function pulse(t, top, start, span, retreat) {
-      const u = (t - start) / span;
-      const flow = step(-0.25, 0.22, u);
-      const up = 1 - Math.pow(Math.max(0, 1 - u), 1.72);
-      const v = (t - start - span) / retreat;
-      const fall = step(0, 1.1, v);
-      const reach = -17 + (top + 17) * flow * (up - fall);
-      return [reach, flow * step(0.23, -0.12, v)];
-    }
-
-    function shoreline(t, heights) {
-      const reach = new Float32Array(ROWS * COLS);
-      const foam = new Float32Array(ROWS * COLS);
-      for (let idx = 0; idx < ROWS * COLS; idx++) {
-        const ph = phase[idx];
-        const tt = t + ph;
-        const a = pulse((tt + 3) % 14 - 3, heights[0], -0.84, 3.02, 3.42);
-        const b = pulse((tt + 0.55) % 14 - 0.55, heights[1], 5.62, 3.13, 4.15);
-        reach[idx] = Math.max(a[0], b[0]);
-        foam[idx] = Math.max(a[1], b[1]);
-      }
-      return [reach, foam];
-    }
-
-    function drift(t, heights) {
-      return shoreline(t, heights);
-    }
-
-    // ------------------------------------------------------------------
-    //  beach()
-    // ------------------------------------------------------------------
-    function beach(t, edge) {
-      const letters = new Uint8Array(ROWS * COLS);
-      const rgb = new Float32Array(ROWS * COLS * 3);
-      const w = 2 * Math.PI * t / 14;
-
-      for (let idx = 0; idx < ROWS * COLS; idx++) {
-        const d = D[idx];
-        const s = S[idx];
-        const e = edge[idx];
-        const ph = phase[idx];
-        const bev = bevel[idx];
-        const gr = grain[idx];
-        const gl = glint[idx];
-        const lt = lit[idx];
-        const sd = seed[idx];
-
-        const z = d - e;
-        const high = ((t - 7.29 + ph) % 14 + 14) % 14;
-        const low = ((t - 1.12 + ph) % 14 + 14) % 14;
-
-        let wet = step(0.2, 1.19, high) * step(8.4, 1, high) * step(52, 41, d - bev);
-        wet = Math.max(wet, step(7, -1, d - bev) * step(0.05, 0.84, low) * step(5.6, 1, low));
-        wet = Math.max(wet, 0.8 * step(13, 0, z));
-
-        const duneVal = noise(s / 6, 2.3);
-        const sandshine = 0.39 + 0.42 * gr + 0.18 * duneVal + 0.13 * lt;
-        const fringe = step(80, 31, d + 4 * duneVal + 7 * gr) * step(114, 80, Math.abs(s));
-
-        let bed = pick(" ...'.,.:;+x", 0.08 + 0.65 * gl + 0.13 * duneVal);
-
-        const light = fringe * sandshine * (0.91 + 0.23 * bell((d - 19) / 23));
-        const gain = light * (1 - 0.53 * wet);
-
-        let label = (gr > 0.93) ? pick("+:o*", lt) : bed;
-        if (gain < 0.115 || sd > fringe) label = 32;
-
-        let col = tint([129, 62, 34], [255, 184, 90], gr * 0.85 + 0.25 * duneVal);
-        col = tint(col, [189, 104, 61], wet * 0.49);
-
-        let r = col[0] * gain * 1.42;
-        let g = col[1] * gain * 1.42;
-        let b = col[2] * gain * 1.42;
-
-        const reflected = wet * (0.6 + 0.37 * Math.sin(s * 0.13 - d * 0.33 + 4 * w)) * step(29, 2, z);
-        const refCol = tint([44, 95, 138], [111, 226, 230], gr);
-        r += refCol[0] * reflected;
-        g += refCol[1] * reflected;
-        b += refCol[2] * reflected;
-
-        if (z <= 0) label = 32;
-
-        letters[idx] = label;
-        rgb[idx * 3] = Math.max(0, Math.min(255, r));
-        rgb[idx * 3 + 1] = Math.max(0, Math.min(255, g));
-        rgb[idx * 3 + 2] = Math.max(0, Math.min(255, b));
-      }
-      return { letters, rgb };
-    }
-
-    // ------------------------------------------------------------------
-    //  sea()
-    // ------------------------------------------------------------------
-    function sea(t, edge, rush, foam, swell) {
-      const small = swell[0], large = swell[1];
-      const w = 2 * Math.PI * t / 14;
-
-      const letters = new Uint8Array(ROWS * COLS);
-      const rgb = new Float32Array(ROWS * COLS * 3);
-
-      const zArr = new Float32Array(ROWS * COLS);
-      const waterArr = new Float32Array(ROWS * COLS);
-      const trailArr = new Float32Array(ROWS * COLS);
-      const lipArr = new Float32Array(ROWS * COLS);
-      const glimmerArr = new Float32Array(ROWS * COLS);
-      const flashArr = new Float32Array(ROWS * COLS);
-      const whiteArr = new Float32Array(ROWS * COLS);
-      const blueArr = new Float32Array(ROWS * COLS);
-      const turquoiseArr = new Float32Array(ROWS * COLS);
-
-      for (let idx = 0; idx < ROWS * COLS; idx++) {
-        const d = D[idx];
-        const s = S[idx];
-        const e = edge[idx];
-        const ph = phase[idx];
-        const bev = bevel[idx];
-        const crs = coarse[idx];
-        const gr = grain[idx];
-        const gl = glint[idx];
-        const lt = lit[idx];
-        const fr = frag[idx];
-
-        const z = e - d;
-        zArr[idx] = z;
-
-        const q = s + 0.85 * Math.sin(0.47 * d - 4 * w) + 1.93 * Math.sin(d * 0.21 + 2 * w + s * 0.16);
-        const advect = step(-52, -7, d) * 0.74 + 0.12;
-        const v = d - advect * e + 0.065 * d * Math.sin(s * 0.069 + 2 * w);
-        const dx = noise(q * 0.124 + 1.12 * Math.cos(2 * w), v * 0.103 + 1.07 * Math.sin(2 * w));
-        const dy = noise(q * 0.084 - 1.7 * Math.sin(w), v * 0.137 + 1.2 * Math.cos(w));
-        const p = q + dx * 4;
-        const r = v + dy * 3.6;
-        const eddy = noise(0.25 * p + Math.sin(w), r * 0.27 - Math.cos(2 * w));
-        const fines = noise(p * 0.59 + Math.cos(3 * w), r * 0.54 + Math.sin(2 * w));
-        const lace = Math.abs(eddy + 0.24 * fines + 0.37 * dx);
-        const net = step(0.27, 0.015, lace);
-
-        const swellVal = d + 0.9 * Math.sin(s * 0.51 - 3 * w) + 2.4 * Math.sin(0.094 * s + 3 * w) + 1.08 * crs;
-        const satin = noise(s / 8 + 0.64 * Math.sin(3 * w), swellVal * 0.55 + 3 * Math.cos(2 * w));
-        const streak = Math.sin(0.81 * swellVal - 16 * w + 2.4 * satin);
-        const ray = bell((s + 11 + 13 * Math.sin(0.068 * d + 2 * w)) / 23);
-        const shallow = step(-40, 8, d - bev);
-        const wave = step(0.39, 1, streak) * step(0.04, 0.86, satin + 0.53 * gl);
-        let water = 0.16 + 0.26 * shallow + 0.31 * (dy + 0.55) + 0.095 * fines + wave * (0.59 + 0.48 * ray);
-
-        const glints = step(0.31, 0.96, Math.cos(0.36 * swellVal - 8 * w + dy + dx * 0.83)) * step(-0.56, 0.76, dx + 0.43 * eddy);
-        water += glints * (0.49 + 0.38 * ray);
-        water *= 0.89 + 0.21 * Math.sin(0.22 * swellVal - 6 * w + 1.1 * dx);
-        waterArr[idx] = water;
-
-        let trail = 0, lip = 0, glimmer = 0;
-        const pairs = [[-0.84, 16], [5.62, 19]];
-        for (let j = 0; j < 2; j++) {
-          const start = pairs[j][0], speed = pairs[j][1];
-          const a = ((t + ph - start + 8) % 14 + 14) % 14 - 8;
-          const center = -17 + speed * a + bev * 0.75 + 2.3 * Math.sin(s * 0.15 - 3 * w + j) + 1.5 * crs;
-          const dz = center - d + eddy * 1.7 + fines * 0.7;
-          const rising = step(-4.2, -1, a) * step(0.76, -0.04, a);
-          const wake = step(0.08, -0.2, a) * step(-5, -0.5, a);
-          trail += wake * (0.45 * bell((dz + 3) / 7) + 0.31 * bell((dz + 19) / 3.7));
-          const bright = step(-1.15, -0.84, a - Math.abs(s + 16) * 0.007);
-          lip += rising * bell(dz / (1.8 + 3.2 * bright)) * (0.39 + 1.12 * bright);
-          glimmer += step(-0.34, 0.03, a - Math.abs(s + 16) * 0.008) * step(2.44, 0.77, a);
-        }
-        trailArr[idx] = trail;
-        lipArr[idx] = lip;
-        glimmerArr[idx] = glimmer;
-
-        const arrival = 5.68 + 0.0077 * Math.abs(s + 13) + 0.062 * Math.sin(s * 0.19);
-        const flash = step(-0.08, 0.17, t - arrival) * step(2.37, 0.32, t - arrival);
-        flashArr[idx] = flash;
-        const energy = (0.26 + 0.74 * rush) * (0.70 + 0.60 * glimmer) + 0.59 * flash;
-
-        const band = bell((z - 1.2) / 2.35);
-        const bubbly = step(-0.5, 2, z) * bell((z - 5) / (7 + 9 * rush + 5 * dy));
-        const veil = bell((z - 11 - 4 * dx - 2 * dy) / (13 + 6 * rush));
-        const pocket = step(0.18, 0.73, lace - 0.28 * fines);
-        const tidepool = step(-0.72, 0.34, dy + 0.43 * dx + 0.13 * eddy);
-        const cord = bell((z - 17 - 7 * dx - 3 * eddy) / (2 + 1.6 * dy));
-        let white = band * (0.71 + 0.43 * energy + 0.22 * gr) + bubbly * (0.34 + 0.60 * energy) * (1 - 0.88 * pocket);
-        white += veil * (0.35 + 0.42 * energy) * (1.08 * net + 0.48 * eddy + 0.44 * dy);
-        white += cord * tidepool * (0.29 + 0.45 * rush) + lip + 0.22 * step(0.86, 1.5, water);
-        white *= Math.min(1.44, Math.max(0.12, 0.76 + 0.52 * eddy + 0.33 * fines + 0.42 * net + 0.34 * gl));
-        white += flash * bell((z - 6) / 11) * (0.59 * net + 0.18 + 0.25 * eddy);
-        white = Math.max(0, white);
-        whiteArr[idx] = white;
-
-        let blue = water + 0.86 * trail + bell((z - 5) / 19) * (0.35 + 0.21 * energy) + lip * 0.31;
-        blue *= 1 - 0.57 * pocket * veil;
-        blueArr[idx] = blue;
-
-        const turquoise = step(0.09, 1.2, 0.16 + 0.21 * dy + blue * 0.74);
-        turquoiseArr[idx] = turquoise;
-      }
-
-      for (let idx = 0; idx < ROWS * COLS; idx++) {
-        const d = D[idx];
-        const s = S[idx];
-        const e = edge[idx];
-        const z = zArr[idx];
-        const water = waterArr[idx];
-        const trail = trailArr[idx];
-        const lip = lipArr[idx];
-        const flash = flashArr[idx];
-        const white = whiteArr[idx];
-        const blue = blueArr[idx];
-        const turquoise = turquoiseArr[idx];
-        const gr = grain[idx];
-        const gl = glint[idx];
-        const lt = lit[idx];
-        const fr = frag[idx];
-        const ph = phase[idx];
-
-        let col = tint([20, 35, 102], [14, 147, 217], turquoise);
-        col = tint(col, [29, 231, 224], step(0.1, 0.66, white + 0.29 * step(-0.72, 0.34, 0)));
-        col = tint(col, [117, 236, 255], step(0.14, 0.92, flash) * bell((z - 12) / 26) * 0.52);
-        col = tint(col, [240, 253, 255], step(0.36, 1.04, white));
-
-        const power = Math.min(1.17, Math.max(0, 0.78 * blue + white)) * step(-84, -26, d + 7 * 0);
-
-        let r = col[0] * power;
-        let g = col[1] * power;
-        let b = col[2] * power;
-
-        let mark = pick("  .'.-~=:+ix", 0.03 + 0.56 * blue + 0.23 * lt);
-        const fluff = pick(FOAM, 0.07 + white * 0.61 + 0.24 * lt + 0.11 * 0);
-        if (white > 0.21) mark = fluff;
-        if (white > 0.87 && fr < 0.51) mark = pick("oO8@%#*", gl);
-        if (white < 0.11 && Math.sin(0.81 * (d + 0.9 * Math.sin(s * 0.51 - 3 * w) + 2.4 * Math.sin(0.094 * s + 3 * w) + 1.08 * coarse[idx]) - 16 * w + 2.4 * 0) > 0.37 && blue > 0.48)
-          mark = pick("-=~", fr);
-        if (z < 0 || power < 0.083) mark = 32;
-
-        const spray = step(0, -1, z) * step(-3.4 - 10 * 0.5, -0.6, z) * (0.14 + 0.38 * 0.5) * (0.9 + 0.63 * 0);
-        const mote = (fr < spray) && (z < 0);
-        if (mote) {
-          mark = pick(".:+*o", gr);
-          const spCol = tint([37, 141, 187], [231, 255, 253], gr);
-          const fac = step(-0.01, 0.09, spray - fr);
-          r = spCol[0] * fac;
-          g = spCol[1] * fac;
-          b = spCol[2] * fac;
-        }
-
-        const film = step(0.05, 1.8, -z) * step(13, 2, -z) * step(0.5, 0.03, 0);
-        const fleck = film * step(0.80, 1, gr) * step(-0.39, 0.69, 0);
-        if (fleck > 0.18 && !mote) {
-          mark = pick(".:o+", lt);
-          const filmCol = tint([61, 127, 158], [167, 236, 255], fleck);
-          r = filmCol[0];
-          g = filmCol[1];
-          b = filmCol[2];
-        }
-
-        letters[idx] = mark;
-        rgb[idx * 3] = Math.max(0, Math.min(255, r));
-        rgb[idx * 3 + 1] = Math.max(0, Math.min(255, g));
-        rgb[idx * 3 + 2] = Math.max(0, Math.min(255, b));
-      }
-
-      // Spray particles
-      const count = 940;
-      const pos = new Float32Array(count);
-      const colIdx = new Int32Array(count);
-      const byIdx = new Int32Array(count);
-      const emission = new Float32Array(count);
-      const life = new Float32Array(count);
-      const kicks = new Float32Array(count);
-      const cross = new Float32Array(count);
-      const spark = new Float32Array(count);
-
-      const prng = mulberry32(218493 + 1);
-      for (let i = 0; i < count; i++) {
-        pos[i] = prng() * 186 - 93;
-        colIdx[i] = Math.round(0.607 * pos[i] + 67);
-        byIdx[i] = Math.round(-0.795 * pos[i] / 1.5 + 79.5);
-        emission[i] = 0.24 + 1.96 * Math.pow(prng(), 1.36);
-        life[i] = 0.23 + 0.4 * prng();
-        kicks[i] = 6 + 26 * prng();
-        cross[i] = -11 + 22 * prng();
-        spark[i] = prng();
-      }
-
-      for (let p = 0; p < count; p++) {
-        const cx = colIdx[p];
-        const cy = byIdx[p];
-        if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue;
-        const cellIdx = cy * COLS + cx;
-        const ph = phase[cellIdx];
-        const bev = bevel[cellIdx];
-        const crs = coarse[cellIdx];
-
-        for (let j = 0; j < 2; j++) {
-          const start = j === 0 ? -0.84 : 5.62;
-          const top = j === 0 ? small + 17 : large + 17;
-          const span = j === 0 ? 3.02 : 3.13;
-          const age = ((t - start - emission[p] + 3) % 14 + 14) % 14 - 3;
-          if (age <= 0 || age >= life[p]) continue;
-          const a = age;
-          const u = emission[p];
-          const location = u + ph;
-          const theta = 2 * Math.PI * (location + start) / 14;
-          const flow = step(-0.25, 0.22, location / span);
-          const run = -17 + top * flow * (1 - Math.pow(Math.max(0, 1 - location / span), 1.72));
-          const head = run + bev + 2.5 * Math.sin(0.23 * pos[p] + 2 * theta) + 1.2 * Math.sin(0.59 * pos[p] - 4 * theta) + 1.6 * crs;
-          const speed = top * 1.72 * Math.pow(Math.max(0, 1 - location / span), 0.72) / span;
-          const stretch = a / life[p];
-          const d = head + a * (speed * 0.80 + kicks[p]) * (1 - 0.36 * stretch);
-          const across = pos[p] + a * cross[p];
-          const x = Math.round(0.607 * across + 0.795 * d + 67);
-          const y = Math.round((-0.795 * across + 0.607 * d - 27 * a * (life[p] - a)) / 1.5 + 79.5);
-          if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue;
-          const idx = y * COLS + x;
-          const factor = step(0, 0.14, stretch) * step(1, 0.46, stretch);
-          const spCol = tint([121, 219, 245], [245, 255, 255], spark[p]);
-          const rr = spCol[0] * factor, gg = spCol[1] * factor, bb = spCol[2] * factor;
-          if (Math.max(rr, gg, bb) > Math.max(33, rgb[idx * 3 + 1])) {
-            letters[idx] = pick("..:+*o", spark[p]);
-            rgb[idx * 3] = Math.max(0, Math.min(255, rr));
-            rgb[idx * 3 + 1] = Math.max(0, Math.min(255, gg));
-            rgb[idx * 3 + 2] = Math.max(0, Math.min(255, bb));
-          }
+        const factor = step(0, 0.14, stretch) * step(1, 0.46, stretch);
+        if (factor < 0.05) continue;
+        const spCol = tint([121, 219, 245], [245, 255, 255], pSpark[p]);
+        const rr = spCol[0] * factor, gg = spCol[1] * factor, bb = spCol[2] * factor;
+        if (Math.max(rr, gg, bb) > Math.max(33, seaG[idx])) {
+          seaChars[idx] = pick("..:+*o", pSpark[p]);
+          seaR[idx] = clamp(rr, 0, 255);
+          seaG[idx] = clamp(gg, 0, 255);
+          seaB[idx] = clamp(bb, 0, 255);
         }
       }
-
-      return { letters, rgb };
     }
+  }
 
-    // ------------------------------------------------------------------
-    //  waves()
-    // ------------------------------------------------------------------
-    function waves(t) {
-      t = ((t % SECONDS) + SECONDS) % SECONDS;
-      const driftRes = drift(t, SWELL);
-      const edge = driftRes[0];
-      const rush = driftRes[1];
+  // ---------- canvas setup ----------
+  const canvas = document.getElementById("waveCanvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
 
-      const beachRes = beach(t, edge);
-      const seaRes = sea(t, edge, rush, FOAM, SWELL);
+  // Precompute a glyph lookup: for each char code, its character string
+  const charStr = new Array(128);
+  for (let i = 0; i < 128; i++) charStr[i] = String.fromCharCode(i);
 
-      const chars = new Uint8Array(beachRes.letters);
-      const rgb = new Float32Array(beachRes.rgb);
-      for (let i = 0; i < ROWS * COLS; i++) {
-        if (seaRes.letters[i] !== 32) {
-          chars[i] = seaRes.letters[i];
-          rgb[i * 3] = seaRes.rgb[i * 3];
-          rgb[i * 3 + 1] = seaRes.rgb[i * 3 + 1];
-          rgb[i * 3 + 2] = seaRes.rgb[i * 3 + 2];
+  function render(t) {
+    // compute shoreline
+    computeShoreline(t);
+    // beach
+    drawBeach(t);
+    // sea
+    drawSea(t);
+    // spray
+    drawSpray(t);
+
+    // clear
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+
+    // set font
+    ctx.font = `bold ${CELL_H}px "Courier New", monospace`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+
+    // draw cells
+    for (let y = 0; y < ROWS; y++) {
+      const py = (y + 0.5) * CELL_H;
+      for (let x = 0; x < COLS; x++) {
+        const i = y * COLS + x;
+        // choose sea if non-blank, else beach
+        const ch = seaChars[i] !== 32 ? seaChars[i] : chars[i];
+        if (ch === 32) continue;
+        let r, g, b;
+        if (seaChars[i] !== 32) {
+          r = seaR[i]; g = seaG[i]; b = seaB[i];
+        } else {
+          r = rgbR[i]; g = rgbG[i]; b = rgbB[i];
         }
+        if (r < 1 && g < 1 && b < 1) continue;
+        ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+        ctx.fillText(charStr[ch], (x + 0.5) * CELL_W, py);
       }
-      return { chars, rgb };
     }
+  }
 
-    // ------------------------------------------------------------------
-    //  Render to canvas
-    // ------------------------------------------------------------------
-    const canvas = document.getElementById('waveCanvas');
-    const ctx = canvas.getContext('2d');
+  // ---------- animation loop ----------
+  let lastTime = performance.now();
+  let accum = 0;
+  const FRAME_MS = 1000 / 60;
 
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = 1080;
-    offCanvas.height = 1920;
-    // FIX: willReadFrequently on the render canvas too, since we call putImageData
-    const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
-
-    // Preallocate a persistent ImageData buffer to avoid reallocating each frame
-    const imageData = offCtx.createImageData(1080, 1920);
-    const data = imageData.data;
-
-    function renderFrame(t) {
-      const { chars, rgb } = waves(t);
-
-      // Clear the buffer quickly
-      data.fill(0);
-
-      for (let cy = 0; cy < ROWS; cy++) {
-        const rowOffset = cy * 12;
-        for (let cx = 0; cx < COLS; cx++) {
-          const idx = cy * COLS + cx;
-          const ch = chars[idx];
-          if (ch === 32) continue;
-          const r = rgb[idx * 3];
-          const g = rgb[idx * 3 + 1];
-          const b = rgb[idx * 3 + 2];
-          if (r < 1 && g < 1 && b < 1) continue;
-
-          const atlasBase = ch * 96;
-          const colOffset = cx * 8;
-          for (let ty = 0; ty < 12; ty++) {
-            const py = rowOffset + ty;
-            const pixRow = py * 1080;
-            const atlasRow = atlasBase + ty * 8;
-            for (let tx = 0; tx < 8; tx++) {
-              const val = ATLAS[atlasRow + tx] / 255;
-              if (val < 0.01) continue;
-              const pixIdx = (pixRow + colOffset + tx) * 4;
-              data[pixIdx] = Math.min(255, Math.max(0, r * val));
-              data[pixIdx + 1] = Math.min(255, Math.max(0, g * val));
-              data[pixIdx + 2] = Math.min(255, Math.max(0, b * val));
-              data[pixIdx + 3] = 255;
-            }
-          }
-        }
+  function loop(now) {
+    try {
+      const dt = Math.min(now - lastTime, 100); // clamp to avoid spiral
+      lastTime = now;
+      accum += dt;
+      if (accum >= FRAME_MS) {
+        const t = (now / 1000) % SECONDS;
+        render(t);
+        accum = accum % FRAME_MS;
       }
-
-      offCtx.putImageData(imageData, 0, 0);
-
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(offCanvas, 0, 0);
-
-      // Soft glow via screen blend
-      ctx.globalCompositeOperation = 'screen';
-      ctx.filter = 'blur(4px)';
-      ctx.drawImage(offCanvas, 0, 0);
-      ctx.filter = 'none';
-      ctx.globalCompositeOperation = 'source-over';
+    } catch (err) {
+      console.error("render error:", err);
     }
+    requestAnimationFrame(loop);
+  }
 
-    // ------------------------------------------------------------------
-    //  Start
-    // ------------------------------------------------------------------
-    buildAtlas();
-
-    const startTime = performance.now();
-    function animate() {
-      const now = performance.now();
-      const elapsed = (now - startTime) / 1000;
-      const t = elapsed % SECONDS;
-      renderFrame(t);
-      requestAnimationFrame(animate);
-    }
-    animate();
-
-  })();
+  // kick off
+  try {
+    render(0);
+  } catch (e) {
+    console.error("initial render error:", e);
+  }
+  requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>
