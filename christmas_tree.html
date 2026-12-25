@@ -166,7 +166,6 @@
       sa * L * s
     ];
 
-    // main branch needles
     const n = Math.floor(L * 86 * DENS);
     for (let i = 0; i < n; i++) {
       const s = Math.sqrt(rnd());
@@ -186,7 +185,6 @@
         col, 0.08, gTree, ao * (0.9 + 0.2 * rnd()));
     }
 
-    // side twigs
     const nt = Math.floor(L * 3.4) + 3;
     for (let k = 0; k < nt; k++) {
       const sk = 0.07 + 0.88 * (k + 0.5) / nt;
@@ -254,7 +252,6 @@
       }
       y += 0.38; level++;
     }
-    // top needles
     for (let i = 0; i < 1400; i++) {
       const yy = U(9.6, 10.9);
       const r = Math.max(0.02, (10.95 - yy) * 0.2) * rnd();
@@ -393,7 +390,6 @@
       if (!ok) continue;
       placed.push([cx, cy, cz, rad]);
     }
-    // permutation order
     const order = Array.from({ length: placed.length }, (_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
@@ -470,7 +466,6 @@
                 col, rib ? 0.4 : 0.15, k);
         }
       }
-      // bows
       const bt = h + 0.02, bs = Math.min(w, d) * 1.25;
       function loop(ox, oz, rx, rz, ry, tilt) {
         const n = 190;
@@ -593,8 +588,8 @@
     }
   }
 
-  // ---- backdrop ----
-  const backdrop = new Uint8Array(W * H * 3);
+  // ---- backdrop (RGBA: 4 bytes per pixel!) ----
+  const backdrop = new Uint8ClampedArray(W * H * 4);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const dd = Math.min(1, Math.sqrt(
@@ -602,10 +597,11 @@
         Math.pow((y - H * 0.48) / (H * 0.5), 2)
       ));
       const kk = Math.pow(1 - dd, 2.2);
-      const idx = (y * W + x) * 3;
+      const idx = (y * W + x) * 4;
       backdrop[idx]     = 8 + 46 * kk;
       backdrop[idx + 1] = 7 + 22 * kk;
       backdrop[idx + 2] = 6 + 4 * kk;
+      backdrop[idx + 3] = 255;
     }
   }
 
@@ -642,7 +638,7 @@
     return [v[0] * c - z1 * s, y1, v[0] * s + z1 * c];
   }
 
-  // ---- reusable offscreen canvases ----
+  // ---- offscreen canvases ----
   const tmpCanvas = document.createElement('canvas');
   tmpCanvas.width = W; tmpCanvas.height = H;
   const tmpCtx = tmpCanvas.getContext('2d');
@@ -685,7 +681,7 @@
     }
     const nAct = activeIdx.length;
 
-    // clear via backdrop
+    // make a mutable copy of backdrop (RGBA)
     const imgData = new ImageData(new Uint8ClampedArray(backdrop), W, H);
 
     if (nAct === 0) {
@@ -694,8 +690,7 @@
       return;
     }
 
-    // growth
-    const ax = new Float32Array(nAct), ay = new Float32Array(nAct), az = new Float32Array(nAct);
+    // growth + projection
     const x1 = new Float32Array(nAct), y1 = new Float32Array(nAct), z1 = new Float32Array(nAct);
     const y2 = new Float32Array(nAct), z2 = new Float32Array(nAct);
     const den = new Float32Array(nAct), kf = new Float32Array(nAct);
@@ -747,89 +742,86 @@
       if (owner[c] >= 0) { cells.push(c); winners.push(owner[c]); }
     }
     const nWin = cells.length;
-    if (nWin === 0) {
-      tmpCtx.putImageData(imgData, 0, 0);
-      ctx.drawImage(tmpCanvas, 0, 0);
-      return;
-    }
 
-    // draw each winner directly into the imageData buffer
-    const buf = imgData.data;
-    for (let w = 0; w < nWin; w++) {
-      const cell = cells[w];
-      const pi = winners[w];
-      const g = GID[pi];
-      const em = EM[pi];
+    if (nWin > 0) {
+      const buf = imgData.data;
+      for (let w = 0; w < nWin; w++) {
+        const cell = cells[w];
+        const pi = winners[w];
+        const g = GID[pi];
+        const em = EM[pi];
 
-      const nx = NX[pi], ny = NY[pi], nz = NZ[pi];
-      const gl = GL[g], gh = GH[g], gv = GV[g];
+        const nx = NX[pi], ny = NY[pi], nz = NZ[pi];
+        const gl = GL[g], gh = GH[g], gv = GV[g];
 
-      const d = Math.max(0, nx * gl[0] + ny * gl[1] + nz * gl[2]);
-      const sh = 0.30 + 0.95 * d;
-      let r  = CR[pi] * sh * 1.04;
-      let gg = CG[pi] * sh * 0.97;
-      let b  = CB[pi] * sh * 0.86;
+        const d = Math.max(0, nx * gl[0] + ny * gl[1] + nz * gl[2]);
+        const sh = 0.30 + 0.95 * d;
+        let r  = CR[pi] * sh * 1.04;
+        let gg = CG[pi] * sh * 0.97;
+        let b  = CB[pi] * sh * 0.86;
 
-      const spc = SP[pi];
-      const f = Math.min(1, Math.max(0, nx * gv[0] + ny * gv[1] + nz * gv[2]));
-      const rim = (spc > 0.6) ? (0.4 + 0.6 * Math.pow(f, 0.55)) : 1.0;
-      r *= rim; gg *= rim; b *= rim;
+        const spc = SP[pi];
+        const f = Math.min(1, Math.max(0, nx * gv[0] + ny * gv[1] + nz * gv[2]));
+        const rim = (spc > 0.6) ? (0.4 + 0.6 * Math.pow(f, 0.55)) : 1.0;
+        r *= rim; gg *= rim; b *= rim;
 
-      const h = Math.max(0, nx * gh[0] + ny * gh[1] + nz * gh[2]);
-      const q = (spc > 0) ? (Math.pow(h, 10) * spc * 255 * 0.95) : 0;
-      r += q; gg += q * 0.95; b += q * 0.8;
+        const h = Math.max(0, nx * gh[0] + ny * gh[1] + nz * gh[2]);
+        const q = (spc > 0) ? (Math.pow(h, 10) * spc * 255 * 0.95) : 0;
+        r += q; gg += q * 0.95; b += q * 0.8;
 
-      const emb = (em > 0 && em < 1) ? em * 0.5 : 0;
-      r += CR[pi] * emb; gg += CG[pi] * emb; b += CB[pi] * emb;
+        const emb = (em > 0 && em < 1) ? em * 0.5 : 0;
+        r += CR[pi] * emb; gg += CG[pi] * emb; b += CB[pi] * emb;
 
-      const mx = Math.max(r, gg, b);
-      let k2 = Math.min(1.3, 255 / Math.max(mx, 1e-3));
-      if (k2 < 1) k2 = 1;
-      r *= k2; gg *= k2; b *= k2;
+        const mx = Math.max(r, gg, b);
+        let k2 = Math.min(1.3, 255 / Math.max(mx, 1e-3));
+        if (k2 < 1) k2 = 1;
+        r *= k2; gg *= k2; b *= k2;
 
-      const lit = (em >= 1);
-      if (lit) {
-        const tw = 0.78 + 0.22 * Math.sin(t * 2.7 + RN[pi] * 80);
-        const ss = gs[g];
-        r  = CR[pi] * tw * ss * 1.15;
-        gg = CG[pi] * tw * ss * 1.15;
-        b  = CB[pi] * tw * ss * 1.15;
-      }
-      r  = Math.min(255, r);
-      gg = Math.min(255, gg);
-      b  = Math.min(255, b);
+        const lit = (em >= 1);
+        if (lit) {
+          const tw = 0.78 + 0.22 * Math.sin(t * 2.7 + RN[pi] * 80);
+          const ss = gs[g];
+          r  = CR[pi] * tw * ss * 1.15;
+          gg = CG[pi] * tw * ss * 1.15;
+          b  = CB[pi] * tw * ss * 1.15;
+        }
+        r  = Math.min(255, r);
+        gg = Math.min(255, gg);
+        b  = Math.min(255, b);
 
-      const lum = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
-      const solid = SOLID_G[g];
-      let gi;
-      if (solid) gi = Math.floor(lum * 8 * 0.95 + 3.2 + (RN[pi] - 0.5) * 0.7);
-      else       gi = Math.floor(lum * 8 * 0.9  + 2.0 + (RN[pi] - 0.5) * 2.4);
-      gi = Math.min(RAMP_N - 1, Math.max(2, gi));
+        const lum = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
+        const solid = SOLID_G[g];
+        let gi;
+        if (solid) gi = Math.floor(lum * 8 * 0.95 + 3.2 + (RN[pi] - 0.5) * 0.7);
+        else       gi = Math.floor(lum * 8 * 0.9  + 2.0 + (RN[pi] - 0.5) * 2.4);
+        gi = Math.min(RAMP_N - 1, Math.max(2, gi));
 
-      const bgc_r = Math.floor(r * 0.16), bgc_g = Math.floor(gg * 0.16), bgc_b = Math.floor(b * 0.16);
-      const fgc_r = Math.min(255, Math.floor(r * 1.4));
-      const fgc_g = Math.min(255, Math.floor(gg * 1.4));
-      const fgc_b = Math.min(255, Math.floor(b * 1.4));
+        const bgc_r = Math.floor(r * 0.16), bgc_g = Math.floor(gg * 0.16), bgc_b = Math.floor(b * 0.16);
+        const fgc_r = Math.min(255, Math.floor(r * 1.4));
+        const fgc_g = Math.min(255, Math.floor(gg * 1.4));
+        const fgc_b = Math.min(255, Math.floor(b * 1.4));
 
-      const cellY = Math.floor(cell / COLS);
-      const cellX = cell % COLS;
-      const baseY = cellY * CH;
-      const baseX = cellX * CW;
-      const glyphOffset = gi * CH * CW;
-      for (let gy = 0; gy < CH; gy++) {
-        for (let gx = 0; gx < CW; gx++) {
-          const mask = GM[glyphOffset + gy * CW + gx];
-          const idx = ((baseY + gy) * W + (baseX + gx)) * 3;
-          if (mask) {
-            buf[idx] = fgc_r; buf[idx + 1] = fgc_g; buf[idx + 2] = fgc_b;
-          } else {
-            buf[idx] = bgc_r; buf[idx + 1] = bgc_g; buf[idx + 2] = bgc_b;
+        const cellY = Math.floor(cell / COLS);
+        const cellX = cell % COLS;
+        const baseY = cellY * CH;
+        const baseX = cellX * CW;
+        const glyphOffset = gi * CH * CW;
+        for (let gy = 0; gy < CH; gy++) {
+          for (let gx = 0; gx < CW; gx++) {
+            const mask = GM[glyphOffset + gy * CW + gx];
+            const idx = ((baseY + gy) * W + (baseX + gx)) * 4;
+            if (mask) {
+              buf[idx] = fgc_r; buf[idx + 1] = fgc_g; buf[idx + 2] = fgc_b;
+            } else {
+              buf[idx] = bgc_r; buf[idx + 1] = bgc_g; buf[idx + 2] = bgc_b;
+            }
+            buf[idx + 3] = 255;
           }
         }
       }
     }
 
-    // paint to temp, blur, composite
+    // composite
     tmpCtx.putImageData(imgData, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(tmpCanvas, 0, 0);
@@ -842,7 +834,6 @@
     ctx.drawImage(smallCanvas, 0, 0, W, H);
 
     // stars
-    ctx.globalCompositeOperation = 'lighter';
     for (const [sx, sy, ss_, p, a] of stars) {
       const v = a * (0.55 + 0.45 * Math.sin(t * 1.7 + p));
       if (v < 0.02) continue;
