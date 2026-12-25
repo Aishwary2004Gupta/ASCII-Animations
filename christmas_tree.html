@@ -1,903 +1,1319 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ASCII Christmas Tree · 3D</title>
-<style>
-  * { box-sizing: border-box; margin: 0; user-select: none; }
-  body {
-    background: #0a0806; min-height: 100vh;
-    display: flex; justify-content: center; align-items: center;
-    font-family: 'Courier New', Courier, monospace;
-  }
-  .canvas-wrapper {
-    background: #050302; border-radius: 16px;
-    box-shadow: 0 20px 35px rgba(0,0,0,0.8);
-    padding: 12px; display: flex; justify-content: center; align-items: center;
-  }
-  canvas {
-    display: block;
-    width: min(92vw, 800px);
-    height: auto;
-    image-rendering: pixelated;
-    border-radius: 8px;
-    cursor: grab;
-    filter: drop-shadow(0 0 10px #c44a1a22);
-  }
-  canvas:active { cursor: grabbing; }
-  .hint {
-    position: fixed; bottom: 16px; left: 0; right: 0;
-    text-align: center; color: #b7a087;
-    font-size: 0.8rem; letter-spacing: 2px;
-    opacity: 0.7; pointer-events: none;
-    text-shadow: 0 2px 6px black;
-  }
-  .hint span {
-    background: #1e1a16cc; padding: 6px 18px;
-    border-radius: 40px; backdrop-filter: blur(3px);
-  }
-</style>
-</head>
-<body>
-<div class="canvas-wrapper">
-  <canvas id="treeCanvas" width="1000" height="1200"></canvas>
-</div>
-<div class="hint"><span>⛄ drag · rotate · scroll · zoom · click to reset ⛄</span></div>
-<script>
-(function(){
-  "use strict";
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASCII Christmas Tree · 3D</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        user-select: none;
+      }
+      body {
+        background: #0a0806;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: "Courier New", Courier, monospace;
+      }
+      .canvas-wrapper {
+        background: #050302;
+        border-radius: 16px;
+        box-shadow: 0 20px 35px rgba(0, 0, 0, 0.8);
+        padding: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      canvas {
+        display: block;
+        width: min(92vw, 800px);
+        height: auto;
+        image-rendering: pixelated;
+        border-radius: 8px;
+        cursor: grab;
+        filter: drop-shadow(0 0 10px #c44a1a22);
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .hint {
+        position: fixed;
+        bottom: 16px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        color: #b7a087;
+        font-size: 0.8rem;
+        letter-spacing: 2px;
+        opacity: 0.7;
+        pointer-events: none;
+        text-shadow: 0 2px 6px black;
+      }
+      .hint span {
+        background: #1e1a16cc;
+        padding: 6px 18px;
+        border-radius: 40px;
+        backdrop-filter: blur(3px);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas-wrapper">
+      <canvas id="treeCanvas" width="1000" height="1200"></canvas>
+    </div>
+    <div class="hint">
+      <span>⛄ drag · rotate · scroll · zoom · click to reset ⛄</span>
+    </div>
+    <script>
+      (function () {
+        "use strict";
 
-  // ============================================================
-  //  ASCII Christmas Tree – faithful JS port of the Python script
-  // ============================================================
-  const canvas = document.getElementById('treeCanvas');
-  const ctx = canvas.getContext('2d');
+        // ============================================================
+        //  ASCII Christmas Tree – faithful JS port of the Python script
+        // ============================================================
+        const canvas = document.getElementById("treeCanvas");
+        const ctx = canvas.getContext("2d");
 
-  // ---- config ----
-  const COLS = 200;
-  const ROWS = 150;                    // round(200 * 0.75)
-  const CW = 5, CH = 8;
-  const W = COLS * CW;                 // 1000
-  const H = ROWS * CH;                 // 1200
-  canvas.width = W;
-  canvas.height = H;
+        // ---- config ----
+        const COLS = 200;
+        const ROWS = 150; // round(200 * 0.75)
+        const CW = 5,
+          CH = 8;
+        const W = COLS * CW; // 1000
+        const H = ROWS * CH; // 1200
+        canvas.width = W;
+        canvas.height = H;
 
-  const TH = 10.9;
-  const PITCH = 0.30;
-  const CAM_D = 34.0;
-  const CAM_F = 2640.0 * COLS / 260.0;
-  const CENTER_Y = 5.0;
-  const DENS = 0.50;
-  const TAU = Math.PI * 2;
+        const TH = 10.9;
+        const PITCH = 0.3;
+        const CAM_D = 34.0;
+        const CAM_F = (2640.0 * COLS) / 260.0;
+        const CENTER_Y = 5.0;
+        const DENS = 0.5;
+        const TAU = Math.PI * 2;
 
-  // ---- deterministic PRNG ----
-  let _seed = 20261225;
-  function rnd() {
-    _seed |= 0; _seed = _seed + 0x6D2B79F5 | 0;
-    let t = _seed ^ _seed >>> 15;
-    t = Math.imul(t, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  }
-  function U(a, b) { return a + rnd() * (b - a); }
-
-  // ---- point cloud ----
-  const pt = {
-    x: [], y: [], z: [],
-    nx: [], ny: [], nz: [],
-    r: [], g: [], b: [],
-    sp: [], em: [], rn: [], gid: []
-  };
-  const groups = { d: [], u: [], ax: [], ay: [], az: [], kind: [], yaw: [] };
-
-  function addGroup(delay, dur, ax=0, ay=0, az=0, kind=0, yaw=0) {
-    const idx = groups.d.length;
-    groups.d.push(delay); groups.u.push(dur);
-    groups.ax.push(ax); groups.ay.push(ay); groups.az.push(az);
-    groups.kind.push(kind); groups.yaw.push(yaw);
-    return idx;
-  }
-
-  function addPoint(x, y, z, nx, ny, nz, col, sp, gid, k=1.0, em=0.0) {
-    const len = Math.sqrt(nx*nx + ny*ny + nz*nz);
-    if (len > 1e-9) { nx /= len; ny /= len; nz /= len; }
-    else { nx = 0; ny = 1; nz = 0; }
-    pt.x.push(x); pt.y.push(y); pt.z.push(z);
-    pt.nx.push(nx); pt.ny.push(ny); pt.nz.push(nz);
-    pt.r.push(col[0] * k);
-    pt.g.push(col[1] * k);
-    pt.b.push(col[2] * k);
-    pt.sp.push(sp);
-    pt.em.push(em);
-    pt.rn.push(rnd());
-    pt.gid.push(gid);
-  }
-
-  // ---- palette ----
-  const NEEDLE_DARK  = [9, 40, 20];
-  const NEEDLE_MID   = [24, 74, 38];
-  const NEEDLE_LIGHT = [76, 124, 56];
-  const CRIMSON = [190, 18, 34];
-  const RED     = [236, 34, 44];
-  const FROST   = [212, 214, 224];
-  const ORN = [RED, CRIMSON, RED, FROST, RED, CRIMSON, FROST, RED];
-
-  function needleColor(depth, tip) {
-    const t = Math.min(1, rnd() * 0.75 + depth * 0.35);
-    const c = [
-      NEEDLE_DARK[0] + (NEEDLE_MID[0] - NEEDLE_DARK[0]) * t,
-      NEEDLE_DARK[1] + (NEEDLE_MID[1] - NEEDLE_DARK[1]) * t,
-      NEEDLE_DARK[2] + (NEEDLE_MID[2] - NEEDLE_DARK[2]) * t
-    ];
-    if (tip > 0.55 && rnd() < 0.55) {
-      const t2 = Math.min(1, Math.max(0, (tip - 0.45) * 1.7 * rnd() + 0.2));
-      c[0] += (NEEDLE_LIGHT[0] - c[0]) * t2;
-      c[1] += (NEEDLE_LIGHT[1] - c[1]) * t2;
-      c[2] += (NEEDLE_LIGHT[2] - c[2]) * t2;
-    }
-    return c;
-  }
-
-  const gTree = addGroup(0.4, 3.7, 0, 0, 0, 1, 0);
-  const envR = (y) => Math.max(0.3, 5.0 * Math.pow(Math.max(0.0, 1 - (y - 0.25) / (TH - 0.45)), 0.92));
-
-  const tips = [], lights = [];
-
-  // ---- trunk ----
-  (function buildTrunk(){
-    for (let i = 0; i < 5000; i++) {
-      const y = rnd() * 10.4;
-      const a = rnd() * TAU;
-      const r = 0.26 * (1 - y / 11) + 0.04;
-      const nx = Math.cos(a), nz = Math.sin(a);
-      const k = 0.7 + 0.5 * rnd();
-      addPoint(Math.cos(a) * r, y, Math.sin(a) * r, nx, 0.1, nz,
-               [78, 50, 28], 0.05, gTree, k);
-    }
-  })();
-
-  // ---- branch ----
-  function addBranch(a, y0, L, env) {
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const axis = (s) => [
-      ca * L * s,
-      y0 + L * (0.11 * s - 0.31 * s * s),
-      sa * L * s
-    ];
-
-    const n = Math.floor(L * 86 * DENS);
-    for (let i = 0; i < n; i++) {
-      const s = Math.sqrt(rnd());
-      const [px, py, pz] = axis(s);
-      const sp = 0.10 + 0.12 * s;
-      const lat = U(-1, 1) * sp * 1.3;
-      const x = px - sa * lat;
-      const z = pz + ca * lat;
-      const y = py + U(-0.6, 0.6) * 0.08;
-      const depth = Math.min(1.15, Math.hypot(x, z) / Math.max(env, 0.5));
-      const ao = 0.12 + 0.88 * Math.pow(Math.min(1, depth), 0.95);
-      const col = needleColor(depth, s);
-      addPoint(x, y, z,
-        ca * 0.5 + U(-0.5, 0.5),
-        0.7 + U(-0.45, 0.45),
-        sa * 0.5 + U(-0.5, 0.5),
-        col, 0.08, gTree, ao * (0.9 + 0.2 * rnd()));
-    }
-
-    const nt = Math.floor(L * 3.4) + 3;
-    for (let k = 0; k < nt; k++) {
-      const sk = 0.07 + 0.88 * (k + 0.5) / nt;
-      const side = (k % 2 === 0) ? 1 : -1;
-      const ang = a + side * U(0.75, 1.2);
-      const cx = Math.cos(ang), cz = Math.sin(ang);
-      const lt = (0.30 + 0.70 * (1 - sk)) * L * 0.46 + 0.18;
-      const [b0, b1, b2] = axis(sk);
-      const m = Math.floor(lt * 92 * DENS);
-      if (m > 0) {
-        for (let i = 0; i < m; i++) {
-          const u = Math.sqrt(rnd());
-          const hx = b0 + cx * lt * u;
-          const hz = b2 + cz * lt * u;
-          const hy = b1 + lt * (0.07 * u - 0.27 * u * u) - 0.04;
-          const spr = 0.07 + 0.10 * u;
-          const lat = U(-1, 1) * spr;
-          const x = hx - cz * lat;
-          const z = hz + cx * lat;
-          const y = hy + U(-0.5, 0.5) * 0.07;
-          const depth = Math.min(1.15, Math.hypot(x, z) / Math.max(env, 0.5));
-          const ao = 0.12 + 0.88 * Math.pow(Math.min(1, depth), 0.95);
-          const col = needleColor(depth, u * 0.6 + sk * 0.5);
-          addPoint(x, y, z,
-            cx * 0.45 + U(-0.5, 0.5),
-            0.72 + U(-0.45, 0.45),
-            cz * 0.45 + U(-0.5, 0.5),
-            col, 0.08, gTree, ao * (0.9 + 0.2 * rnd()));
+        // ---- deterministic PRNG ----
+        let _seed = 20261225;
+        function rnd() {
+          _seed |= 0;
+          _seed = (_seed + 0x6d2b79f5) | 0;
+          let t = _seed ^ (_seed >>> 15);
+          t = Math.imul(t, t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         }
-      }
-      if (sk > 0.5) {
-        tips.push([b0 + cx * lt, b1 + lt * (0.07 - 0.27) - 0.04, b2 + cz * lt, cx, cz]);
-      }
-      const nl = (rnd() < 0.9) + (rnd() < 0.55) + (rnd() < 0.25);
-      for (let l = 0; l < nl; l++) {
-        const u = U(0.55, 1.0);
-        lights.push([
-          b0 + cx * lt * u,
-          b1 + lt * (0.07 * u - 0.27 * u * u) + 0.02,
-          b2 + cz * lt * u
-        ]);
-      }
-    }
-    const e = axis(1.0);
-    tips.push([e[0], e[1], e[2], ca, sa]);
-    for (let i = 0; i < 3; i++) {
-      const u = U(0.45, 1);
-      const p = axis(u);
-      lights.push([p[0], p[1] + 0.04, p[2]]);
-    }
-  }
-
-  // ---- branches ----
-  (function buildBranches(){
-    let level = 0, y = 1.7;
-    while (y < 10.25) {
-      const env = envR(y);
-      const nb = Math.round(4 + 9.5 * (env / 5.0));
-      const off = level * 2.399;
-      for (let b = 0; b < nb; b++) {
-        const a = off + b * TAU / nb + U(-0.25, 0.25);
-        let Lb = env * (y < 3 ? 0.82 : 1) *
-                 (rnd() < 0.18 ? U(1.15, 1.35) : U(0.72, 1.06));
-        addBranch(a, y + U(-0.14, 0.14), Lb, env);
-      }
-      y += 0.38; level++;
-    }
-    for (let i = 0; i < 1400; i++) {
-      const yy = U(9.6, 10.9);
-      const r = Math.max(0.02, (10.95 - yy) * 0.2) * rnd();
-      const a = rnd() * TAU;
-      addPoint(Math.cos(a) * r, yy, Math.sin(a) * r,
-               Math.cos(a), 0.8, Math.sin(a),
-               needleColor(0.9, 0.8), 0.08, gTree, 0.9 + 0.3 * rnd());
-    }
-  })();
-
-  // ---- lights ----
-  (function buildLights(){
-    const bands = 10;
-    const gs = [];
-    for (let b = 0; b < bands; b++) gs.push(addGroup(4.7 + b * 0.42, 0.5, 0, 0, 0, 3, 0));
-    for (const p of lights) {
-      if (rnd() < 0.38) continue;
-      const b = Math.min(bands - 1, Math.max(0, Math.floor(p[1] / (TH / bands))));
-      const warm = rnd() < 0.8 ? [255, 224, 140] : [255, 246, 215];
-      addPoint(p[0], p[1], p[2], 0, 1, 0, warm, 0, gs[b], 1, 1);
-      if (rnd() < 0.5) {
-        addPoint(p[0] + U(-0.05, 0.05), p[1] + U(-0.04, 0.04), p[2] + U(-0.05, 0.05),
-                 0, 1, 0, warm, 0, gs[b], 0.8, 1);
-      }
-    }
-  })();
-
-  // ---- ground ----
-  const gGround = addGroup(1.6, 1.8, 0, 0, 0, 1, 0);
-  (function buildGround(){
-    for (let i = 0; i < 14000; i++) {
-      const a = rnd() * TAU;
-      const r = 6.9 * Math.sqrt(rnd());
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const pi = Math.floor((x + 9) / 0.85);
-      const fr = (x + 9) / 0.85 - pi;
-      const f = Math.sin(pi * 12.9898) * 43758.5453 % 1.0;
-      const pk = 0.78 + 0.3 * (f + 1) * 0.5;
-      let k = pk * (0.85 + 0.2 * Math.sin(z * 7 + pi * 3) + 0.1 * rnd());
-      if (fr < 0.045) k *= 0.35;
-      const fade = (1 - Math.pow(r / 6.9, 2.0) * 0.97) * 0.62;
-      addPoint(x, -0.03, z, 0, 1, 0, [112, 66, 30], 0.25, gGround, k * fade);
-    }
-  })();
-
-  // ---- star ----
-  (function buildStar(){
-    const g = addGroup(4.2, 0.9, 0, TH + 0.1, 0, 0, 1);
-    const cy = TH + 0.3, Ro = 1.05, Ri = 0.48, hz = 0.14;
-    const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const ang = Math.PI / 2 + i * Math.PI / 5;
-      const rad = (i % 2 === 0) ? Ro : Ri;
-      pts.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
-    }
-    for (let i = 0; i < 10; i++) {
-      const Ap = pts[i], Bp = pts[(i + 1) % 10];
-      const mx = (Ap[0] + Bp[0]) / 2, my = (Ap[1] + Bp[1]) / 2;
-      const ml = Math.hypot(mx, my) || 1;
-      for (const side of [1, -1]) {
-        const n = 1100;
-        for (let j = 0; j < n; j++) {
-          let u = rnd(), v = rnd();
-          if (u + v > 1) { u = 1 - u; v = 1 - v; }
-          const x = Ap[0] * u + Bp[0] * v;
-          const y = Ap[1] * u + Bp[1] * v;
-          const rad = Math.hypot(x, y);
-          const bev = 0.4 + 0.4 * rad;
-          const sparkle = rnd() < 0.18 ? 1.35 : 0.85;
-          addPoint(x, cy + y, side * (hz + 0.02 * rad),
-            mx / ml * bev + U(-0.15, 0.15),
-            my / ml * bev + U(-0.15, 0.15),
-            side,
-            [228, 176, 62], 0.9, g, sparkle * (0.85 + 0.3 * rnd()), 0.25);
+        function U(a, b) {
+          return a + rnd() * (b - a);
         }
-      }
-      const ex = Bp[0] - Ap[0], ey = Bp[1] - Ap[1];
-      const el = Math.hypot(ex, ey) || 1;
-      const n = 260;
-      for (let j = 0; j < n; j++) {
-        const u = rnd();
-        addPoint(Ap[0] + ex * u, cy + Ap[1] + ey * u, U(-hz, hz),
-                 ey / el, -ex / el, 0, [200, 145, 40], 0.5, g, 0.8, 0.15);
-      }
-    }
-  })();
 
-  // ---- ribbon ----
-  (function buildRibbon(){
-    const SEG = 40, turns = 4.6, y0 = 1.4, y1 = 9.3;
-    for (let sg = 0; sg < SEG; sg++) {
-      const sA = sg / SEG, sB = (sg + 1) / SEG;
-      const sm = (sA + sB) / 2;
-      const ym = y0 + (y1 - y0) * sm;
-      const am = sm * turns * TAU;
-      const rm = envR(ym) * 0.97 + 0.22;
-      const g = addGroup(5.0 + sg * 0.08, 0.45,
-                         Math.cos(am) * rm, ym, Math.sin(am) * rm, 0, 0);
-      const n = 170;
-      for (let i = 0; i < n; i++) {
-        const s = sA + (sB - sA) * rnd();
-        const w = rnd() - 0.5;
-        const a = s * turns * TAU;
-        const wave = 0.24 * Math.sin(a * 2.6 + 0.7) + 0.1 * Math.sin(a * 6.1);
-        const y = y0 + (y1 - y0) * s + wave + w * 0.34;
-        const env = envR(y);
-        const r = env * 0.97 + 0.22 + 0.05 * Math.sin(a * 4);
-        const tw = Math.sin(a * 2.3 + 1.0);
-        const k = (0.62 + 0.5 * Math.abs(tw)) *
-                  (0.8 + 0.3 * (1 - Math.abs(2 * w))) *
-                  (0.9 + 0.2 * Math.sin(w * 40));
-        addPoint(Math.cos(a) * r, y, Math.sin(a) * r,
-                 Math.cos(a), tw * 0.9 + 0.2, Math.sin(a),
-                 [222, 184, 88], 0.55, g, k);
-      }
-    }
-  })();
+        // ---- point cloud ----
+        const pt = {
+          x: [],
+          y: [],
+          z: [],
+          nx: [],
+          ny: [],
+          nz: [],
+          r: [],
+          g: [],
+          b: [],
+          sp: [],
+          em: [],
+          rn: [],
+          gid: [],
+        };
+        const groups = {
+          d: [],
+          u: [],
+          ax: [],
+          ay: [],
+          az: [],
+          kind: [],
+          yaw: [],
+        };
 
-  // ---- ornaments ----
-  (function buildOrnaments(){
-    const placed = [];
-    const cand = tips.filter(t => t[1] > 2.0 && t[1] < 9.4);
-    let tries = 0;
-    while (placed.length < 26 && tries < 20000) {
-      tries++;
-      const t = cand[Math.floor(rnd() * cand.length)];
-      const rad = 0.24 + 0.09 * (1 - t[1] / TH);
-      const cx = t[0] + t[3] * 0.42;
-      const cy = t[1] - rad * 0.7;
-      const cz = t[2] + t[4] * 0.42;
-      let ok = true;
-      for (const q of placed) {
-        const dx = q[0] - cx, dy = q[1] - cy, dz = q[2] - cz;
-        if (dx*dx + dy*dy + dz*dz < (q[3] + rad + 0.9)**2) { ok = false; break; }
-      }
-      if (!ok) continue;
-      placed.push([cx, cy, cz, rad]);
-    }
-    const order = Array.from({ length: placed.length }, (_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    const posInOrder = new Array(placed.length);
-    order.forEach((v, idx) => posInOrder[v] = idx);
+        function addGroup(
+          delay,
+          dur,
+          ax = 0,
+          ay = 0,
+          az = 0,
+          kind = 0,
+          yaw = 0,
+        ) {
+          const idx = groups.d.length;
+          groups.d.push(delay);
+          groups.u.push(dur);
+          groups.ax.push(ax);
+          groups.ay.push(ay);
+          groups.az.push(az);
+          groups.kind.push(kind);
+          groups.yaw.push(yaw);
+          return idx;
+        }
 
-    const ga = Math.PI * (3 - Math.sqrt(5));
-    for (let idx = 0; idx < placed.length; idx++) {
-      const [ox, oy, oz, orad] = placed[idx];
-      const g = addGroup(7.4 + posInOrder[idx] * 0.115, 0.55, ox, oy, oz, 0, 0);
-      const ci = Math.floor(rnd() * ORN.length);
-      const col = ORN[ci];
-      const glossy = rnd() < 0.6;
-      const frost = (ci === 3 || ci === 6);
-      const n = Math.floor(400 + orad * 1500);
-      for (let j = 0; j < n; j++) {
-        const u = 1 - 2 * (j + 0.5) / n;
-        const q = Math.sqrt(1 - u * u);
-        const ph = j * ga;
-        const nx = q * Math.cos(ph), nz = q * Math.sin(ph);
-        const k = frost ? (0.82 + 0.3 * rnd()) : 0.95;
-        addPoint(ox + nx * orad, oy + u * orad, oz + nz * orad,
-                 nx, u, nz, col, glossy ? 1.0 : 0.3, g, k);
-      }
-      const ph = rnd() * 22 * TAU;
-      const hh = rnd() * 22;
-      addPoint(ox + Math.cos(ph) * 0.06, oy + orad + 0.02 + hh * 0.1, oz + Math.sin(ph) * 0.06,
-               Math.cos(ph), 0.3, Math.sin(ph), [215, 185, 110], 0.8, g, 1);
-    }
-  })();
-
-  // ---- gifts ----
-  (function buildGifts(){
-    function addGift(px, pz, w, h, d, yaw, kind, delay, y0 = 0.0) {
-      const g = addGroup(delay, 0.65, px, y0, pz, 0, 0);
-      const cs = Math.cos(yaw), sn = Math.sin(yaw);
-      function place(lx, ly, lz, nx, ny, nz, c, sp, k) {
-        addPoint(px + lx * cs + lz * sn, y0 + ly, pz - lx * sn + lz * cs,
-                 nx * cs + nz * sn, ny, -nx * sn + nz * cs, c, sp, g, k);
-      }
-      const paper = kind === "grey" ? [152, 160, 172] :
-                    kind === "kraft2" ? [198, 160, 108] : [176, 138, 92];
-      const RIB = [186, 22, 34];
-      const dim = [w, h, d];
-      for (const [ax, sg] of [[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]) {
-        const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
-        const n = Math.floor(dim[a1] * dim[a2] * 700);
-        for (let i = 0; i < n; i++) {
-          const u = rnd(), v = rnd();
-          const p = [0, 0, 0];
-          p[ax] = sg * dim[ax] / 2;
-          p[a1] = (u - 0.5) * dim[a1];
-          p[a2] = (v - 0.5) * dim[a2];
-          p[1] += h / 2;
-          const rib = (Math.abs(u - 0.5) < 0.085) || (Math.abs(v - 0.5) < 0.085);
-          const edge = Math.min(u, 1 - u, v, 1 - v) < 0.035;
-          let k = ((sg > 0 && ax === 1) ? 1.0 : 0.88) * 0.82;
-          let col = paper.slice();
-          if (kind === "grey") {
-            const dots = (((Math.floor(u * dim[a1] * 5) + Math.floor(v * dim[a2] * 5)) % 2) === 0) && (rnd() < 0.8);
-            if (dots) col = [205, 208, 216];
+        function addPoint(
+          x,
+          y,
+          z,
+          nx,
+          ny,
+          nz,
+          col,
+          sp,
+          gid,
+          k = 1.0,
+          em = 0.0,
+        ) {
+          const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (len > 1e-9) {
+            nx /= len;
+            ny /= len;
+            nz /= len;
           } else {
-            k *= (0.9 + 0.2 * rnd());
-            if (rnd() < 0.05) k *= 0.7;
+            nx = 0;
+            ny = 1;
+            nz = 0;
           }
-          if (edge) k *= 0.6;
-          if (rib) { col = RIB.slice(); k = 1.0; }
-          place(p[0], p[1], p[2],
-                ax === 0 ? sg : 0,
-                ax === 1 ? sg : 0,
-                ax === 2 ? sg : 0,
-                col, rib ? 0.4 : 0.15, k);
+          pt.x.push(x);
+          pt.y.push(y);
+          pt.z.push(z);
+          pt.nx.push(nx);
+          pt.ny.push(ny);
+          pt.nz.push(nz);
+          pt.r.push(col[0] * k);
+          pt.g.push(col[1] * k);
+          pt.b.push(col[2] * k);
+          pt.sp.push(sp);
+          pt.em.push(em);
+          pt.rn.push(rnd());
+          pt.gid.push(gid);
         }
-      }
-      const bt = h + 0.02, bs = Math.min(w, d) * 1.25;
-      function loop(ox, oz, rx, rz, ry, tilt) {
-        const n = 190;
-        for (let i = 0; i < n; i++) {
-          const u = rnd() * 2 - 1;
-          const ph = rnd() * TAU;
-          const q = Math.sqrt(1 - u * u);
-          const ex = q * Math.cos(ph), ez = q * Math.sin(ph);
-          place(ox + ex * rx,
-                bt + 0.08 + Math.abs(u) * ry + tilt * ex * rx * 0.5,
-                oz + ez * rz,
-                ex, u, ez, RIB, 0.45, 0.8 + 0.4 * Math.abs(u));
+
+        // ---- palette ----
+        const NEEDLE_DARK = [9, 40, 20];
+        const NEEDLE_MID = [24, 74, 38];
+        const NEEDLE_LIGHT = [76, 124, 56];
+        const CRIMSON = [190, 18, 34];
+        const RED = [236, 34, 44];
+        const FROST = [212, 214, 224];
+        const ORN = [RED, CRIMSON, RED, FROST, RED, CRIMSON, FROST, RED];
+
+        function needleColor(depth, tip) {
+          const t = Math.min(1, rnd() * 0.75 + depth * 0.35);
+          const c = [
+            NEEDLE_DARK[0] + (NEEDLE_MID[0] - NEEDLE_DARK[0]) * t,
+            NEEDLE_DARK[1] + (NEEDLE_MID[1] - NEEDLE_DARK[1]) * t,
+            NEEDLE_DARK[2] + (NEEDLE_MID[2] - NEEDLE_DARK[2]) * t,
+          ];
+          if (tip > 0.55 && rnd() < 0.55) {
+            const t2 = Math.min(
+              1,
+              Math.max(0, (tip - 0.45) * 1.7 * rnd() + 0.2),
+            );
+            c[0] += (NEEDLE_LIGHT[0] - c[0]) * t2;
+            c[1] += (NEEDLE_LIGHT[1] - c[1]) * t2;
+            c[2] += (NEEDLE_LIGHT[2] - c[2]) * t2;
+          }
+          return c;
         }
-      }
-      loop(-0.26 * bs, 0, 0.27 * bs, 0.11 * bs, 0.13, 0.4);
-      loop( 0.26 * bs, 0, 0.27 * bs, 0.11 * bs, 0.13, -0.4);
-      loop(0, -0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
-      loop(0,  0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
-      for (let i = 0; i < 80; i++) {
-        const u = rnd() * 2 - 1;
-        const ph = rnd() * TAU;
-        const q = Math.sqrt(1 - u * u);
-        place(q * Math.cos(ph) * 0.1 * bs,
-              bt + 0.1 + u * 0.08,
-              q * Math.sin(ph) * 0.1 * bs,
-              q * Math.cos(ph), u, q * Math.sin(ph), RIB, 0.5, 0.75);
-      }
-      for (const t of [-1, 1]) {
-        const n = 110;
-        for (let i = 0; i < n; i++) {
-          const s = rnd();
-          const wv = U(-0.5, 0.5);
-          place(t * (0.05 + 0.2 * s) * bs + wv * 0.05,
-                h * (1 - 0.35 * s) + 0.02,
-                d / 2 + 0.01 + 0.05 * s,
-                0, 0.2, 1, RIB, 0.4, 0.8);
-        }
-      }
-    }
 
-    const giftData = [
-      [2.6, 5.2, 2.1, 2.2, 1.9, -0.18, "kraft", 5.2],
-      [-1.9, 5.5, 1.8, 1.6, 1.8, 0.28, "grey", 5.7],
-      [5.6, 2.6, 1.9, 1.6, 1.8, -0.50, "grey", 6.2],
-      [-5.5, 3.0, 2.0, 1.8, 1.8, 0.45, "kraft2", 6.7],
-      [6.0, -1.2, 1.8, 1.5, 1.7, 0.25, "kraft", 7.1],
-      [-6.0, -1.0, 1.9, 2.0, 1.8, -0.30, "kraft", 7.5],
-      [0.4, 6.4, 1.3, 1.1, 1.3, 0.55, "grey", 7.9],
-      [2.7, 5.2, 1.2, 1.0, 1.2, 0.45, "grey", 8.3, 2.2],
-      [-4.2, 5.2, 1.4, 1.2, 1.4, -0.40, "kraft2", 8.7],
-      [4.2, 4.9, 1.4, 1.2, 1.4, 0.35, "grey", 9.1]
-    ];
-    for (const g of giftData) addGift(...g);
-  })();
+        const gTree = addGroup(0.4, 3.7, 0, 0, 0, 1, 0);
+        const envR = (y) =>
+          Math.max(
+            0.3,
+            5.0 * Math.pow(Math.max(0.0, 1 - (y - 0.25) / (TH - 0.45)), 0.92),
+          );
 
-  // ---- pack ----
-  const NP = pt.x.length;
-  const NG = groups.d.length;
-  const order = Array.from({ length: NP }, (_, i) => i);
-  order.sort((a, b) => pt.gid[a] - pt.gid[b]);
+        const tips = [],
+          lights = [];
 
-  const PX = new Float32Array(NP), PY = new Float32Array(NP), PZ = new Float32Array(NP);
-  const NX = new Float32Array(NP), NY = new Float32Array(NP), NZ = new Float32Array(NP);
-  const CR = new Float32Array(NP), CG = new Float32Array(NP), CB = new Float32Array(NP);
-  const SP = new Float32Array(NP), EM = new Float32Array(NP), RN = new Float32Array(NP);
-  const GID = new Int32Array(NP);
-  const counts = new Int32Array(NG);
+        // ---- trunk ----
+        (function buildTrunk() {
+          for (let i = 0; i < 5000; i++) {
+            const y = rnd() * 10.4;
+            const a = rnd() * TAU;
+            const r = 0.26 * (1 - y / 11) + 0.04;
+            const nx = Math.cos(a),
+              nz = Math.sin(a);
+            const k = 0.7 + 0.5 * rnd();
+            addPoint(
+              Math.cos(a) * r,
+              y,
+              Math.sin(a) * r,
+              nx,
+              0.1,
+              nz,
+              [78, 50, 28],
+              0.05,
+              gTree,
+              k,
+            );
+          }
+        })();
 
-  for (let i = 0; i < NP; i++) {
-    const s = order[i];
-    PX[i] = pt.x[s]; PY[i] = pt.y[s]; PZ[i] = pt.z[s];
-    NX[i] = pt.nx[s]; NY[i] = pt.ny[s]; NZ[i] = pt.nz[s];
-    CR[i] = pt.r[s]; CG[i] = pt.g[s]; CB[i] = pt.b[s];
-    SP[i] = pt.sp[s]; EM[i] = pt.em[s]; RN[i] = pt.rn[s];
-    const g = pt.gid[s];
-    GID[i] = g;
-    counts[g]++;
-  }
+        // ---- branch ----
+        function addBranch(a, y0, L, env) {
+          const ca = Math.cos(a),
+            sa = Math.sin(a);
+          const axis = (s) => [
+            ca * L * s,
+            y0 + L * (0.11 * s - 0.31 * s * s),
+            sa * L * s,
+          ];
 
-  const gd   = Float32Array.from(groups.d);
-  const gu   = Float32Array.from(groups.u);
-  const gax_ = Float32Array.from(groups.ax);
-  const gay_ = Float32Array.from(groups.ay);
-  const gaz_ = Float32Array.from(groups.az);
-  const gkind = Int32Array.from(groups.kind);
-  const gyaw  = Float32Array.from(groups.yaw);
+          const n = Math.floor(L * 86 * DENS);
+          for (let i = 0; i < n; i++) {
+            const s = Math.sqrt(rnd());
+            const [px, py, pz] = axis(s);
+            const sp = 0.1 + 0.12 * s;
+            const lat = U(-1, 1) * sp * 1.3;
+            const x = px - sa * lat;
+            const z = pz + ca * lat;
+            const y = py + U(-0.6, 0.6) * 0.08;
+            const depth = Math.min(1.15, Math.hypot(x, z) / Math.max(env, 0.5));
+            const ao = 0.12 + 0.88 * Math.pow(Math.min(1, depth), 0.95);
+            const col = needleColor(depth, s);
+            addPoint(
+              x,
+              y,
+              z,
+              ca * 0.5 + U(-0.5, 0.5),
+              0.7 + U(-0.45, 0.45),
+              sa * 0.5 + U(-0.5, 0.5),
+              col,
+              0.08,
+              gTree,
+              ao * (0.9 + 0.2 * rnd()),
+            );
+          }
 
-  const AXp = new Float32Array(NP), AYp = new Float32Array(NP), AZp = new Float32Array(NP);
-  for (let i = 0; i < NP; i++) {
-    const g = GID[i];
-    AXp[i] = gax_[g]; AYp[i] = gay_[g]; AZp[i] = gaz_[g];
-  }
-
-  const ZOFF = new Float32Array(NP);
-  for (let i = 0; i < NP; i++) ZOFF[i] = (EM[i] >= 1) ? 0.35 : 0.0;
-
-  const SOLID_G = new Uint8Array(NG);
-  for (let g = 0; g < NG; g++) SOLID_G[g] = (g !== gTree && g !== gGround) ? 1 : 0;
-
-  // ---- glyphs ----
-  const RAMP_N = 9;
-  const GLY = [
-    [".....", "#####", ".....", ".....", "#####", "....."],
-    ["..#..", "..#..", "#####", "..#..", "..#..", "....."],
-    ["#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."],
-    [".###.", "#...#", "#...#", "#...#", "#...#", ".###."],
-    [".#.#.", "#####", ".#.#.", ".#.#.", "#####", ".#.#."],
-    ["##..#", "##.#.", "..#..", "..#..", ".#.##", "#..##"],
-    [".##..", "#..#.", ".##..", "#.#.#", "#..##", ".##.#"],
-    [".###.", "#...#", ".###.", "#...#", "#...#", ".###."],
-    [".###.", "#...#", "#.###", "#.#.#", "#.###", ".###."]
-  ];
-  const GM = new Uint8Array(RAMP_N * CH * CW);
-  for (let gi = 0; gi < RAMP_N; gi++) {
-    const rows = GLY[gi];
-    for (let j = 0; j < 6; j++) {
-      for (let i = 0; i < 5; i++) {
-        if (rows[j][i] === '#') GM[gi * CH * CW + (j + 1) * CW + i] = 1;
-      }
-    }
-  }
-
-  // ---- backdrop (RGBA: 4 bytes per pixel!) ----
-  const backdrop = new Uint8ClampedArray(W * H * 4);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const dd = Math.min(1, Math.sqrt(
-        Math.pow((x - W * 0.5) / (W * 0.55), 2) +
-        Math.pow((y - H * 0.48) / (H * 0.5), 2)
-      ));
-      const kk = Math.pow(1 - dd, 2.2);
-      const idx = (y * W + x) * 4;
-      backdrop[idx]     = 8 + 46 * kk;
-      backdrop[idx + 1] = 7 + 22 * kk;
-      backdrop[idx + 2] = 6 + 4 * kk;
-      backdrop[idx + 3] = 255;
-    }
-  }
-
-  // ---- stars / flakes ----
-  const stars = [];
-  for (let i = 0; i < 150; i++) {
-    stars.push([rnd() * W, rnd() * H, rnd() < 0.2 ? 2 : 1, rnd() * TAU, U(0.15, 0.55)]);
-  }
-  const flakes = [];
-  for (let i = 0; i < 210; i++) {
-    const s = rnd();
-    const fs = s < 0.18 ? 3 : (s < 0.5 ? 2 : 1);
-    flakes.push([rnd() * W, rnd() * H, U(26, 80), fs, rnd() * TAU, U(0.4, 0.9)]);
-  }
-
-  // ---- view ----
-  const cp = Math.cos(PITCH), sp_ = Math.sin(PITCH);
-  const L0 = [-0.5, 0.78, -0.62];
-  { const n = Math.hypot(...L0); L0[0] /= n; L0[1] /= n; L0[2] /= n; }
-  const H0 = [L0[0], L0[1], L0[2] - 1.0];
-  { const n = Math.hypot(...H0); H0[0] /= n; H0[1] /= n; H0[2] /= n; }
-  const ZERO_Z = [0, 0, -1.0];
-
-  const state = { userYaw: 0.0, zoom: 1.0 };
-  let simT = 0.0, paused = false;
-
-  function easeBack(u) {
-    const c1 = 1.70158, c3 = c1 + 1;
-    return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
-  }
-  function toModel(v, c, s) {
-    const y1 = v[1] * cp - v[2] * sp_;
-    const z1 = v[1] * sp_ + v[2] * cp;
-    return [v[0] * c - z1 * s, y1, v[0] * s + z1 * c];
-  }
-
-  // ---- offscreen canvases ----
-  const tmpCanvas = document.createElement('canvas');
-  tmpCanvas.width = W; tmpCanvas.height = H;
-  const tmpCtx = tmpCanvas.getContext('2d');
-  const smallCanvas = document.createElement('canvas');
-  smallCanvas.width = W >> 3; smallCanvas.height = H >> 3;
-  const smallCtx = smallCanvas.getContext('2d');
-
-  // ---- render ----
-  function render(t) {
-    const baseYaw = 0.6 + t * 0.34 + state.userYaw;
-    const gs = new Float32Array(NG);
-    for (let g = 0; g < NG; g++) {
-      const u = (t - gd[g]) / gu[g];
-      if (u <= 0) gs[g] = 0;
-      else if (u >= 1) gs[g] = 1;
-      else if (gkind[g] === 1) gs[g] = 1 - Math.pow(1 - u, 3);
-      else if (gkind[g] === 3) gs[g] = u;
-      else gs[g] = easeBack(Math.min(1, Math.max(0, u)));
-    }
-    const yaw = new Float32Array(NG);
-    for (let g = 0; g < NG; g++) {
-      yaw[g] = (gyaw[g] === 1) ? 0.3 * Math.sin(t * 0.9) + 0.2 : baseYaw;
-    }
-    const gc = new Float32Array(NG), gsn = new Float32Array(NG);
-    for (let g = 0; g < NG; g++) {
-      gc[g] = Math.cos(yaw[g]);
-      gsn[g] = Math.sin(yaw[g]);
-    }
-    const GL = [], GH = [], GV = [];
-    for (let g = 0; g < NG; g++) {
-      GL.push(toModel(L0, gc[g], gsn[g]));
-      GH.push(toModel(H0, gc[g], gsn[g]));
-      GV.push(toModel(ZERO_Z, gc[g], gsn[g]));
-    }
-
-    // active points
-    const activeIdx = [];
-    for (let i = 0; i < NP; i++) {
-      if (gs[GID[i]] > 0.002) activeIdx.push(i);
-    }
-    const nAct = activeIdx.length;
-
-    // make a mutable copy of backdrop (RGBA)
-    const imgData = new ImageData(new Uint8ClampedArray(backdrop), W, H);
-
-    if (nAct === 0) {
-      tmpCtx.putImageData(imgData, 0, 0);
-      ctx.drawImage(tmpCanvas, 0, 0);
-      return;
-    }
-
-    // growth + projection
-    const x1 = new Float32Array(nAct), y1 = new Float32Array(nAct), z1 = new Float32Array(nAct);
-    const y2 = new Float32Array(nAct), z2 = new Float32Array(nAct);
-    const den = new Float32Array(nAct), kf = new Float32Array(nAct);
-    const cx = new Int32Array(nAct), cy = new Int32Array(nAct);
-    const ok = new Uint8Array(nAct);
-
-    for (let k = 0; k < nAct; k++) {
-      const i = activeIdx[k];
-      const g = GID[i];
-      let x = PX[i], y = PY[i], z = PZ[i];
-      const s = gs[g];
-      if (s !== 1 && gkind[g] !== 3) {
-        const f = s;
-        x = AXp[i] + (x - AXp[i]) * f;
-        y = AYp[i] + (y - AYp[i]) * f;
-        z = AZp[i] + (z - AZp[i]) * f;
-      }
-      const c = gc[g], sn = gsn[g];
-      x1[k] = x * c + z * sn;
-      z1[k] = -x * sn + z * c;
-      y1[k] = y - CENTER_Y;
-      y2[k] = y1[k] * cp + z1[k] * sp_;
-      z2[k] = -y1[k] * sp_ + z1[k] * cp;
-      den[k] = z2[k] + CAM_D;
-      kf[k] = (CAM_F * state.zoom) / Math.max(den[k], 1e-3);
-      const px = Math.floor((W / 2 + x1[k] * kf[k]) / CW);
-      const py = Math.floor((H * 0.53 - y2[k] * kf[k]) / CH);
-      cx[k] = px; cy[k] = py;
-      ok[k] = (den[k] >= 2 && px >= 0 && px < COLS && py >= 0 && py < ROWS) ? 1 : 0;
-    }
-
-    // z-buffer + owner
-    const zb = new Float32Array(COLS * ROWS).fill(Infinity);
-    const owner = new Int32Array(COLS * ROWS).fill(-1);
-    for (let k = 0; k < nAct; k++) {
-      if (!ok[k]) continue;
-      const i = activeIdx[k];
-      const ci = cy[k] * COLS + cx[k];
-      const zz = z2[k] - ZOFF[i];
-      if (zz < zb[ci]) {
-        zb[ci] = zz;
-        owner[ci] = i;
-      }
-    }
-
-    // gather winners
-    const cells = [], winners = [];
-    for (let c = 0; c < COLS * ROWS; c++) {
-      if (owner[c] >= 0) { cells.push(c); winners.push(owner[c]); }
-    }
-    const nWin = cells.length;
-
-    if (nWin > 0) {
-      const buf = imgData.data;
-      for (let w = 0; w < nWin; w++) {
-        const cell = cells[w];
-        const pi = winners[w];
-        const g = GID[pi];
-        const em = EM[pi];
-
-        const nx = NX[pi], ny = NY[pi], nz = NZ[pi];
-        const gl = GL[g], gh = GH[g], gv = GV[g];
-
-        const d = Math.max(0, nx * gl[0] + ny * gl[1] + nz * gl[2]);
-        const sh = 0.30 + 0.95 * d;
-        let r  = CR[pi] * sh * 1.04;
-        let gg = CG[pi] * sh * 0.97;
-        let b  = CB[pi] * sh * 0.86;
-
-        const spc = SP[pi];
-        const f = Math.min(1, Math.max(0, nx * gv[0] + ny * gv[1] + nz * gv[2]));
-        const rim = (spc > 0.6) ? (0.4 + 0.6 * Math.pow(f, 0.55)) : 1.0;
-        r *= rim; gg *= rim; b *= rim;
-
-        const h = Math.max(0, nx * gh[0] + ny * gh[1] + nz * gh[2]);
-        const q = (spc > 0) ? (Math.pow(h, 10) * spc * 255 * 0.95) : 0;
-        r += q; gg += q * 0.95; b += q * 0.8;
-
-        const emb = (em > 0 && em < 1) ? em * 0.5 : 0;
-        r += CR[pi] * emb; gg += CG[pi] * emb; b += CB[pi] * emb;
-
-        const mx = Math.max(r, gg, b);
-        let k2 = Math.min(1.3, 255 / Math.max(mx, 1e-3));
-        if (k2 < 1) k2 = 1;
-        r *= k2; gg *= k2; b *= k2;
-
-        const lit = (em >= 1);
-        if (lit) {
-          const tw = 0.78 + 0.22 * Math.sin(t * 2.7 + RN[pi] * 80);
-          const ss = gs[g];
-          r  = CR[pi] * tw * ss * 1.15;
-          gg = CG[pi] * tw * ss * 1.15;
-          b  = CB[pi] * tw * ss * 1.15;
-        }
-        r  = Math.min(255, r);
-        gg = Math.min(255, gg);
-        b  = Math.min(255, b);
-
-        const lum = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
-        const solid = SOLID_G[g];
-        let gi;
-        if (solid) gi = Math.floor(lum * 8 * 0.95 + 3.2 + (RN[pi] - 0.5) * 0.7);
-        else       gi = Math.floor(lum * 8 * 0.9  + 2.0 + (RN[pi] - 0.5) * 2.4);
-        gi = Math.min(RAMP_N - 1, Math.max(2, gi));
-
-        const bgc_r = Math.floor(r * 0.16), bgc_g = Math.floor(gg * 0.16), bgc_b = Math.floor(b * 0.16);
-        const fgc_r = Math.min(255, Math.floor(r * 1.4));
-        const fgc_g = Math.min(255, Math.floor(gg * 1.4));
-        const fgc_b = Math.min(255, Math.floor(b * 1.4));
-
-        const cellY = Math.floor(cell / COLS);
-        const cellX = cell % COLS;
-        const baseY = cellY * CH;
-        const baseX = cellX * CW;
-        const glyphOffset = gi * CH * CW;
-        for (let gy = 0; gy < CH; gy++) {
-          for (let gx = 0; gx < CW; gx++) {
-            const mask = GM[glyphOffset + gy * CW + gx];
-            const idx = ((baseY + gy) * W + (baseX + gx)) * 4;
-            if (mask) {
-              buf[idx] = fgc_r; buf[idx + 1] = fgc_g; buf[idx + 2] = fgc_b;
-            } else {
-              buf[idx] = bgc_r; buf[idx + 1] = bgc_g; buf[idx + 2] = bgc_b;
+          const nt = Math.floor(L * 3.4) + 3;
+          for (let k = 0; k < nt; k++) {
+            const sk = 0.07 + (0.88 * (k + 0.5)) / nt;
+            const side = k % 2 === 0 ? 1 : -1;
+            const ang = a + side * U(0.75, 1.2);
+            const cx = Math.cos(ang),
+              cz = Math.sin(ang);
+            const lt = (0.3 + 0.7 * (1 - sk)) * L * 0.46 + 0.18;
+            const [b0, b1, b2] = axis(sk);
+            const m = Math.floor(lt * 92 * DENS);
+            if (m > 0) {
+              for (let i = 0; i < m; i++) {
+                const u = Math.sqrt(rnd());
+                const hx = b0 + cx * lt * u;
+                const hz = b2 + cz * lt * u;
+                const hy = b1 + lt * (0.07 * u - 0.27 * u * u) - 0.04;
+                const spr = 0.07 + 0.1 * u;
+                const lat = U(-1, 1) * spr;
+                const x = hx - cz * lat;
+                const z = hz + cx * lat;
+                const y = hy + U(-0.5, 0.5) * 0.07;
+                const depth = Math.min(
+                  1.15,
+                  Math.hypot(x, z) / Math.max(env, 0.5),
+                );
+                const ao = 0.12 + 0.88 * Math.pow(Math.min(1, depth), 0.95);
+                const col = needleColor(depth, u * 0.6 + sk * 0.5);
+                addPoint(
+                  x,
+                  y,
+                  z,
+                  cx * 0.45 + U(-0.5, 0.5),
+                  0.72 + U(-0.45, 0.45),
+                  cz * 0.45 + U(-0.5, 0.5),
+                  col,
+                  0.08,
+                  gTree,
+                  ao * (0.9 + 0.2 * rnd()),
+                );
+              }
             }
-            buf[idx + 3] = 255;
+            if (sk > 0.5) {
+              tips.push([
+                b0 + cx * lt,
+                b1 + lt * (0.07 - 0.27) - 0.04,
+                b2 + cz * lt,
+                cx,
+                cz,
+              ]);
+            }
+            const nl = (rnd() < 0.9) + (rnd() < 0.55) + (rnd() < 0.25);
+            for (let l = 0; l < nl; l++) {
+              const u = U(0.55, 1.0);
+              lights.push([
+                b0 + cx * lt * u,
+                b1 + lt * (0.07 * u - 0.27 * u * u) + 0.02,
+                b2 + cz * lt * u,
+              ]);
+            }
+          }
+          const e = axis(1.0);
+          tips.push([e[0], e[1], e[2], ca, sa]);
+          for (let i = 0; i < 3; i++) {
+            const u = U(0.45, 1);
+            const p = axis(u);
+            lights.push([p[0], p[1] + 0.04, p[2]]);
           }
         }
-      }
-    }
 
-    // composite
-    tmpCtx.putImageData(imgData, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(tmpCanvas, 0, 0);
+        // ---- branches ----
+        (function buildBranches() {
+          let level = 0,
+            y = 1.7;
+          while (y < 10.25) {
+            const env = envR(y);
+            const nb = Math.round(4 + 9.5 * (env / 5.0));
+            const off = level * 2.399;
+            for (let b = 0; b < nb; b++) {
+              const a = off + (b * TAU) / nb + U(-0.25, 0.25);
+              let Lb =
+                env *
+                (y < 3 ? 0.82 : 1) *
+                (rnd() < 0.18 ? U(1.15, 1.35) : U(0.72, 1.06));
+              addBranch(a, y + U(-0.14, 0.14), Lb, env);
+            }
+            y += 0.38;
+            level++;
+          }
+          for (let i = 0; i < 1400; i++) {
+            const yy = U(9.6, 10.9);
+            const r = Math.max(0.02, (10.95 - yy) * 0.2) * rnd();
+            const a = rnd() * TAU;
+            addPoint(
+              Math.cos(a) * r,
+              yy,
+              Math.sin(a) * r,
+              Math.cos(a),
+              0.8,
+              Math.sin(a),
+              needleColor(0.9, 0.8),
+              0.08,
+              gTree,
+              0.9 + 0.3 * rnd(),
+            );
+          }
+        })();
 
-    // glow
-    smallCtx.clearRect(0, 0, smallCanvas.width, smallCanvas.height);
-    smallCtx.drawImage(tmpCanvas, 0, 0, smallCanvas.width, smallCanvas.height);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(smallCanvas, 0, 0, W, H);
+        // ---- lights ----
+        (function buildLights() {
+          const bands = 10;
+          const gs = [];
+          for (let b = 0; b < bands; b++)
+            gs.push(addGroup(4.7 + b * 0.42, 0.5, 0, 0, 0, 3, 0));
+          for (const p of lights) {
+            if (rnd() < 0.38) continue;
+            const b = Math.min(
+              bands - 1,
+              Math.max(0, Math.floor(p[1] / (TH / bands))),
+            );
+            const warm = rnd() < 0.8 ? [255, 224, 140] : [255, 246, 215];
+            addPoint(p[0], p[1], p[2], 0, 1, 0, warm, 0, gs[b], 1, 1);
+            if (rnd() < 0.5) {
+              addPoint(
+                p[0] + U(-0.05, 0.05),
+                p[1] + U(-0.04, 0.04),
+                p[2] + U(-0.05, 0.05),
+                0,
+                1,
+                0,
+                warm,
+                0,
+                gs[b],
+                0.8,
+                1,
+              );
+            }
+          }
+        })();
 
-    // stars
-    for (const [sx, sy, ss_, p, a] of stars) {
-      const v = a * (0.55 + 0.45 * Math.sin(t * 1.7 + p));
-      if (v < 0.02) continue;
-      ctx.fillStyle = `rgba(${Math.floor(255*v)}, ${Math.floor(240*v)}, ${Math.floor(220*v)}, 1)`;
-      ctx.fillRect(sx, sy, ss_, ss_);
-    }
-    // flakes
-    for (const [fx, fy, fv, fs, p, a] of flakes) {
-      const yv = (fy + fv * t) % H;
-      const xv = (fx + 16 * Math.sin(t * 0.8 + p)) % W;
-      ctx.fillStyle = `rgba(${Math.floor(255*a)}, ${Math.floor(250*a)}, ${Math.floor(240*a)}, 1)`;
-      ctx.fillRect(xv, yv, fs, fs);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
+        // ---- ground ----
+        const gGround = addGroup(1.6, 1.8, 0, 0, 0, 1, 0);
+        (function buildGround() {
+          for (let i = 0; i < 14000; i++) {
+            const a = rnd() * TAU;
+            const r = 6.9 * Math.sqrt(rnd());
+            const x = Math.cos(a) * r,
+              z = Math.sin(a) * r;
+            const pi = Math.floor((x + 9) / 0.85);
+            const fr = (x + 9) / 0.85 - pi;
+            const f = (Math.sin(pi * 12.9898) * 43758.5453) % 1.0;
+            const pk = 0.78 + 0.3 * (f + 1) * 0.5;
+            let k = pk * (0.85 + 0.2 * Math.sin(z * 7 + pi * 3) + 0.1 * rnd());
+            if (fr < 0.045) k *= 0.35;
+            const fade = (1 - Math.pow(r / 6.9, 2.0) * 0.97) * 0.62;
+            addPoint(
+              x,
+              -0.03,
+              z,
+              0,
+              1,
+              0,
+              [112, 66, 30],
+              0.25,
+              gGround,
+              k * fade,
+            );
+          }
+        })();
 
-  // ---- loop ----
-  let lastTime = performance.now();
-  function tick(now) {
-    const dt = Math.min(0.1, (now - lastTime) / 1000);
-    lastTime = now;
-    if (!paused) simT += dt;
-    render(simT);
-    requestAnimationFrame(tick);
-  }
+        // ---- star ----
+        (function buildStar() {
+          const g = addGroup(4.2, 0.9, 0, TH + 0.1, 0, 0, 1);
+          const cy = TH + 0.3,
+            Ro = 1.05,
+            Ri = 0.48,
+            hz = 0.14;
+          const pts = [];
+          for (let i = 0; i < 10; i++) {
+            const ang = Math.PI / 2 + (i * Math.PI) / 5;
+            const rad = i % 2 === 0 ? Ro : Ri;
+            pts.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
+          }
+          for (let i = 0; i < 10; i++) {
+            const Ap = pts[i],
+              Bp = pts[(i + 1) % 10];
+            const mx = (Ap[0] + Bp[0]) / 2,
+              my = (Ap[1] + Bp[1]) / 2;
+            const ml = Math.hypot(mx, my) || 1;
+            for (const side of [1, -1]) {
+              const n = 1100;
+              for (let j = 0; j < n; j++) {
+                let u = rnd(),
+                  v = rnd();
+                if (u + v > 1) {
+                  u = 1 - u;
+                  v = 1 - v;
+                }
+                const x = Ap[0] * u + Bp[0] * v;
+                const y = Ap[1] * u + Bp[1] * v;
+                const rad = Math.hypot(x, y);
+                const bev = 0.4 + 0.4 * rad;
+                const sparkle = rnd() < 0.18 ? 1.35 : 0.85;
+                addPoint(
+                  x,
+                  cy + y,
+                  side * (hz + 0.02 * rad),
+                  (mx / ml) * bev + U(-0.15, 0.15),
+                  (my / ml) * bev + U(-0.15, 0.15),
+                  side,
+                  [228, 176, 62],
+                  0.9,
+                  g,
+                  sparkle * (0.85 + 0.3 * rnd()),
+                  0.25,
+                );
+              }
+            }
+            const ex = Bp[0] - Ap[0],
+              ey = Bp[1] - Ap[1];
+            const el = Math.hypot(ex, ey) || 1;
+            const n = 260;
+            for (let j = 0; j < n; j++) {
+              const u = rnd();
+              addPoint(
+                Ap[0] + ex * u,
+                cy + Ap[1] + ey * u,
+                U(-hz, hz),
+                ey / el,
+                -ex / el,
+                0,
+                [200, 145, 40],
+                0.5,
+                g,
+                0.8,
+                0.15,
+              );
+            }
+          }
+        })();
 
-  // ---- interaction ----
-  let dragging = false, lastX = 0;
-  canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0) {
-      dragging = true;
-      lastX = e.clientX;
-      canvas.style.cursor = 'grabbing';
-    }
-  });
-  window.addEventListener('mouseup', () => {
-    dragging = false;
-    canvas.style.cursor = 'grab';
-  });
-  window.addEventListener('mousemove', (e) => {
-    if (dragging) {
-      const dx = e.clientX - lastX;
-      state.userYaw += dx * 0.012 * (W / canvas.clientWidth);
-      lastX = e.clientX;
-    }
-  });
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    if (e.deltaY < 0) state.zoom = Math.min(2.2, state.zoom * 1.08);
-    else state.zoom = Math.max(0.6, state.zoom / 1.08);
-  }, { passive: false });
-  canvas.addEventListener('click', () => {
-    state.userYaw = 0;
-    state.zoom = 1.0;
-    simT = 0.0;
-    paused = false;
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); paused = !paused; }
-  });
+        // ---- ribbon ----
+        (function buildRibbon() {
+          const SEG = 40,
+            turns = 4.6,
+            y0 = 1.4,
+            y1 = 9.3;
+          for (let sg = 0; sg < SEG; sg++) {
+            const sA = sg / SEG,
+              sB = (sg + 1) / SEG;
+            const sm = (sA + sB) / 2;
+            const ym = y0 + (y1 - y0) * sm;
+            const am = sm * turns * TAU;
+            const rm = envR(ym) * 0.97 + 0.22;
+            const g = addGroup(
+              5.0 + sg * 0.08,
+              0.45,
+              Math.cos(am) * rm,
+              ym,
+              Math.sin(am) * rm,
+              0,
+              0,
+            );
+            const n = 170;
+            for (let i = 0; i < n; i++) {
+              const s = sA + (sB - sA) * rnd();
+              const w = rnd() - 0.5;
+              const a = s * turns * TAU;
+              const wave =
+                0.24 * Math.sin(a * 2.6 + 0.7) + 0.1 * Math.sin(a * 6.1);
+              const y = y0 + (y1 - y0) * s + wave + w * 0.34;
+              const env = envR(y);
+              const r = env * 0.97 + 0.22 + 0.05 * Math.sin(a * 4);
+              const tw = Math.sin(a * 2.3 + 1.0);
+              const k =
+                (0.62 + 0.5 * Math.abs(tw)) *
+                (0.8 + 0.3 * (1 - Math.abs(2 * w))) *
+                (0.9 + 0.2 * Math.sin(w * 40));
+              addPoint(
+                Math.cos(a) * r,
+                y,
+                Math.sin(a) * r,
+                Math.cos(a),
+                tw * 0.9 + 0.2,
+                Math.sin(a),
+                [222, 184, 88],
+                0.55,
+                g,
+                k,
+              );
+            }
+          }
+        })();
 
-  // start
-  requestAnimationFrame(tick);
-})();
-</script>
-</body>
+        // ---- ornaments ----
+        (function buildOrnaments() {
+          const placed = [];
+          const cand = tips.filter((t) => t[1] > 2.0 && t[1] < 9.4);
+          let tries = 0;
+          while (placed.length < 26 && tries < 20000) {
+            tries++;
+            const t = cand[Math.floor(rnd() * cand.length)];
+            const rad = 0.24 + 0.09 * (1 - t[1] / TH);
+            const cx = t[0] + t[3] * 0.42;
+            const cy = t[1] - rad * 0.7;
+            const cz = t[2] + t[4] * 0.42;
+            let ok = true;
+            for (const q of placed) {
+              const dx = q[0] - cx,
+                dy = q[1] - cy,
+                dz = q[2] - cz;
+              if (dx * dx + dy * dy + dz * dz < (q[3] + rad + 0.9) ** 2) {
+                ok = false;
+                break;
+              }
+            }
+            if (!ok) continue;
+            placed.push([cx, cy, cz, rad]);
+          }
+          const order = Array.from({ length: placed.length }, (_, i) => i);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(rnd() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          const posInOrder = new Array(placed.length);
+          order.forEach((v, idx) => (posInOrder[v] = idx));
+
+          const ga = Math.PI * (3 - Math.sqrt(5));
+          for (let idx = 0; idx < placed.length; idx++) {
+            const [ox, oy, oz, orad] = placed[idx];
+            const g = addGroup(
+              7.4 + posInOrder[idx] * 0.115,
+              0.55,
+              ox,
+              oy,
+              oz,
+              0,
+              0,
+            );
+            const ci = Math.floor(rnd() * ORN.length);
+            const col = ORN[ci];
+            const glossy = rnd() < 0.6;
+            const frost = ci === 3 || ci === 6;
+            const n = Math.floor(400 + orad * 1500);
+            for (let j = 0; j < n; j++) {
+              const u = 1 - (2 * (j + 0.5)) / n;
+              const q = Math.sqrt(1 - u * u);
+              const ph = j * ga;
+              const nx = q * Math.cos(ph),
+                nz = q * Math.sin(ph);
+              const k = frost ? 0.82 + 0.3 * rnd() : 0.95;
+              addPoint(
+                ox + nx * orad,
+                oy + u * orad,
+                oz + nz * orad,
+                nx,
+                u,
+                nz,
+                col,
+                glossy ? 1.0 : 0.3,
+                g,
+                k,
+              );
+            }
+            const ph = rnd() * 22 * TAU;
+            const hh = rnd() * 22;
+            addPoint(
+              ox + Math.cos(ph) * 0.06,
+              oy + orad + 0.02 + hh * 0.1,
+              oz + Math.sin(ph) * 0.06,
+              Math.cos(ph),
+              0.3,
+              Math.sin(ph),
+              [215, 185, 110],
+              0.8,
+              g,
+              1,
+            );
+          }
+        })();
+
+        // ---- gifts ----
+        (function buildGifts() {
+          function addGift(px, pz, w, h, d, yaw, kind, delay, y0 = 0.0) {
+            const g = addGroup(delay, 0.65, px, y0, pz, 0, 0);
+            const cs = Math.cos(yaw),
+              sn = Math.sin(yaw);
+            function place(lx, ly, lz, nx, ny, nz, c, sp, k) {
+              addPoint(
+                px + lx * cs + lz * sn,
+                y0 + ly,
+                pz - lx * sn + lz * cs,
+                nx * cs + nz * sn,
+                ny,
+                -nx * sn + nz * cs,
+                c,
+                sp,
+                g,
+                k,
+              );
+            }
+            const paper =
+              kind === "grey"
+                ? [152, 160, 172]
+                : kind === "kraft2"
+                  ? [198, 160, 108]
+                  : [176, 138, 92];
+            const RIB = [186, 22, 34];
+            const dim = [w, h, d];
+            for (const [ax, sg] of [
+              [0, 1],
+              [0, -1],
+              [1, 1],
+              [1, -1],
+              [2, 1],
+              [2, -1],
+            ]) {
+              const a1 = (ax + 1) % 3,
+                a2 = (ax + 2) % 3;
+              const n = Math.floor(dim[a1] * dim[a2] * 700);
+              for (let i = 0; i < n; i++) {
+                const u = rnd(),
+                  v = rnd();
+                const p = [0, 0, 0];
+                p[ax] = (sg * dim[ax]) / 2;
+                p[a1] = (u - 0.5) * dim[a1];
+                p[a2] = (v - 0.5) * dim[a2];
+                p[1] += h / 2;
+                const rib =
+                  Math.abs(u - 0.5) < 0.085 || Math.abs(v - 0.5) < 0.085;
+                const edge = Math.min(u, 1 - u, v, 1 - v) < 0.035;
+                let k = (sg > 0 && ax === 1 ? 1.0 : 0.88) * 0.82;
+                let col = paper.slice();
+                if (kind === "grey") {
+                  const dots =
+                    (Math.floor(u * dim[a1] * 5) +
+                      Math.floor(v * dim[a2] * 5)) %
+                      2 ===
+                      0 && rnd() < 0.8;
+                  if (dots) col = [205, 208, 216];
+                } else {
+                  k *= 0.9 + 0.2 * rnd();
+                  if (rnd() < 0.05) k *= 0.7;
+                }
+                if (edge) k *= 0.6;
+                if (rib) {
+                  col = RIB.slice();
+                  k = 1.0;
+                }
+                place(
+                  p[0],
+                  p[1],
+                  p[2],
+                  ax === 0 ? sg : 0,
+                  ax === 1 ? sg : 0,
+                  ax === 2 ? sg : 0,
+                  col,
+                  rib ? 0.4 : 0.15,
+                  k,
+                );
+              }
+            }
+            const bt = h + 0.02,
+              bs = Math.min(w, d) * 1.25;
+            function loop(ox, oz, rx, rz, ry, tilt) {
+              const n = 190;
+              for (let i = 0; i < n; i++) {
+                const u = rnd() * 2 - 1;
+                const ph = rnd() * TAU;
+                const q = Math.sqrt(1 - u * u);
+                const ex = q * Math.cos(ph),
+                  ez = q * Math.sin(ph);
+                place(
+                  ox + ex * rx,
+                  bt + 0.08 + Math.abs(u) * ry + tilt * ex * rx * 0.5,
+                  oz + ez * rz,
+                  ex,
+                  u,
+                  ez,
+                  RIB,
+                  0.45,
+                  0.8 + 0.4 * Math.abs(u),
+                );
+              }
+            }
+            loop(-0.26 * bs, 0, 0.27 * bs, 0.11 * bs, 0.13, 0.4);
+            loop(0.26 * bs, 0, 0.27 * bs, 0.11 * bs, 0.13, -0.4);
+            loop(0, -0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
+            loop(0, 0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
+            for (let i = 0; i < 80; i++) {
+              const u = rnd() * 2 - 1;
+              const ph = rnd() * TAU;
+              const q = Math.sqrt(1 - u * u);
+              place(
+                q * Math.cos(ph) * 0.1 * bs,
+                bt + 0.1 + u * 0.08,
+                q * Math.sin(ph) * 0.1 * bs,
+                q * Math.cos(ph),
+                u,
+                q * Math.sin(ph),
+                RIB,
+                0.5,
+                0.75,
+              );
+            }
+            for (const t of [-1, 1]) {
+              const n = 110;
+              for (let i = 0; i < n; i++) {
+                const s = rnd();
+                const wv = U(-0.5, 0.5);
+                place(
+                  t * (0.05 + 0.2 * s) * bs + wv * 0.05,
+                  h * (1 - 0.35 * s) + 0.02,
+                  d / 2 + 0.01 + 0.05 * s,
+                  0,
+                  0.2,
+                  1,
+                  RIB,
+                  0.4,
+                  0.8,
+                );
+              }
+            }
+          }
+
+          const giftData = [
+            [2.6, 5.2, 2.1, 2.2, 1.9, -0.18, "kraft", 5.2],
+            [-1.9, 5.5, 1.8, 1.6, 1.8, 0.28, "grey", 5.7],
+            [5.6, 2.6, 1.9, 1.6, 1.8, -0.5, "grey", 6.2],
+            [-5.5, 3.0, 2.0, 1.8, 1.8, 0.45, "kraft2", 6.7],
+            [6.0, -1.2, 1.8, 1.5, 1.7, 0.25, "kraft", 7.1],
+            [-6.0, -1.0, 1.9, 2.0, 1.8, -0.3, "kraft", 7.5],
+            [0.4, 6.4, 1.3, 1.1, 1.3, 0.55, "grey", 7.9],
+            [2.7, 5.2, 1.2, 1.0, 1.2, 0.45, "grey", 8.3, 2.2],
+            [-4.2, 5.2, 1.4, 1.2, 1.4, -0.4, "kraft2", 8.7],
+            [4.2, 4.9, 1.4, 1.2, 1.4, 0.35, "grey", 9.1],
+          ];
+          for (const g of giftData) addGift(...g);
+        })();
+
+        // ---- pack ----
+        const NP = pt.x.length;
+        const NG = groups.d.length;
+        const order = Array.from({ length: NP }, (_, i) => i);
+        order.sort((a, b) => pt.gid[a] - pt.gid[b]);
+
+        const PX = new Float32Array(NP),
+          PY = new Float32Array(NP),
+          PZ = new Float32Array(NP);
+        const NX = new Float32Array(NP),
+          NY = new Float32Array(NP),
+          NZ = new Float32Array(NP);
+        const CR = new Float32Array(NP),
+          CG = new Float32Array(NP),
+          CB = new Float32Array(NP);
+        const SP = new Float32Array(NP),
+          EM = new Float32Array(NP),
+          RN = new Float32Array(NP);
+        const GID = new Int32Array(NP);
+        const counts = new Int32Array(NG);
+
+        for (let i = 0; i < NP; i++) {
+          const s = order[i];
+          PX[i] = pt.x[s];
+          PY[i] = pt.y[s];
+          PZ[i] = pt.z[s];
+          NX[i] = pt.nx[s];
+          NY[i] = pt.ny[s];
+          NZ[i] = pt.nz[s];
+          CR[i] = pt.r[s];
+          CG[i] = pt.g[s];
+          CB[i] = pt.b[s];
+          SP[i] = pt.sp[s];
+          EM[i] = pt.em[s];
+          RN[i] = pt.rn[s];
+          const g = pt.gid[s];
+          GID[i] = g;
+          counts[g]++;
+        }
+
+        const gd = Float32Array.from(groups.d);
+        const gu = Float32Array.from(groups.u);
+        const gax_ = Float32Array.from(groups.ax);
+        const gay_ = Float32Array.from(groups.ay);
+        const gaz_ = Float32Array.from(groups.az);
+        const gkind = Int32Array.from(groups.kind);
+        const gyaw = Float32Array.from(groups.yaw);
+
+        const AXp = new Float32Array(NP),
+          AYp = new Float32Array(NP),
+          AZp = new Float32Array(NP);
+        for (let i = 0; i < NP; i++) {
+          const g = GID[i];
+          AXp[i] = gax_[g];
+          AYp[i] = gay_[g];
+          AZp[i] = gaz_[g];
+        }
+
+        const ZOFF = new Float32Array(NP);
+        for (let i = 0; i < NP; i++) ZOFF[i] = EM[i] >= 1 ? 0.35 : 0.0;
+
+        const SOLID_G = new Uint8Array(NG);
+        for (let g = 0; g < NG; g++)
+          SOLID_G[g] = g !== gTree && g !== gGround ? 1 : 0;
+
+        // ---- glyphs ----
+        const RAMP_N = 9;
+        const GLY = [
+          [".....", "#####", ".....", ".....", "#####", "....."],
+          ["..#..", "..#..", "#####", "..#..", "..#..", "....."],
+          ["#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."],
+          [".###.", "#...#", "#...#", "#...#", "#...#", ".###."],
+          [".#.#.", "#####", ".#.#.", ".#.#.", "#####", ".#.#."],
+          ["##..#", "##.#.", "..#..", "..#..", ".#.##", "#..##"],
+          [".##..", "#..#.", ".##..", "#.#.#", "#..##", ".##.#"],
+          [".###.", "#...#", ".###.", "#...#", "#...#", ".###."],
+          [".###.", "#...#", "#.###", "#.#.#", "#.###", ".###."],
+        ];
+        const GM = new Uint8Array(RAMP_N * CH * CW);
+        for (let gi = 0; gi < RAMP_N; gi++) {
+          const rows = GLY[gi];
+          for (let j = 0; j < 6; j++) {
+            for (let i = 0; i < 5; i++) {
+              if (rows[j][i] === "#") GM[gi * CH * CW + (j + 1) * CW + i] = 1;
+            }
+          }
+        }
+
+        // ---- backdrop (RGBA: 4 bytes per pixel!) ----
+        const backdrop = new Uint8ClampedArray(W * H * 4);
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const dd = Math.min(
+              1,
+              Math.sqrt(
+                Math.pow((x - W * 0.5) / (W * 0.55), 2) +
+                  Math.pow((y - H * 0.48) / (H * 0.5), 2),
+              ),
+            );
+            const kk = Math.pow(1 - dd, 2.2);
+            const idx = (y * W + x) * 4;
+            backdrop[idx] = 8 + 46 * kk;
+            backdrop[idx + 1] = 7 + 22 * kk;
+            backdrop[idx + 2] = 6 + 4 * kk;
+            backdrop[idx + 3] = 255;
+          }
+        }
+
+        // ---- stars / flakes ----
+        const stars = [];
+        for (let i = 0; i < 150; i++) {
+          stars.push([
+            rnd() * W,
+            rnd() * H,
+            rnd() < 0.2 ? 2 : 1,
+            rnd() * TAU,
+            U(0.15, 0.55),
+          ]);
+        }
+        const flakes = [];
+        for (let i = 0; i < 210; i++) {
+          const s = rnd();
+          const fs = s < 0.18 ? 3 : s < 0.5 ? 2 : 1;
+          flakes.push([
+            rnd() * W,
+            rnd() * H,
+            U(26, 80),
+            fs,
+            rnd() * TAU,
+            U(0.4, 0.9),
+          ]);
+        }
+
+        // ---- view ----
+        const cp = Math.cos(PITCH),
+          sp_ = Math.sin(PITCH);
+        const L0 = [-0.5, 0.78, -0.62];
+        {
+          const n = Math.hypot(...L0);
+          L0[0] /= n;
+          L0[1] /= n;
+          L0[2] /= n;
+        }
+        const H0 = [L0[0], L0[1], L0[2] - 1.0];
+        {
+          const n = Math.hypot(...H0);
+          H0[0] /= n;
+          H0[1] /= n;
+          H0[2] /= n;
+        }
+        const ZERO_Z = [0, 0, -1.0];
+
+        const state = { userYaw: 0.0, zoom: 1.0 };
+        let simT = 0.0,
+          paused = false;
+
+        function easeBack(u) {
+          const c1 = 1.70158,
+            c3 = c1 + 1;
+          return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+        }
+        function toModel(v, c, s) {
+          const y1 = v[1] * cp - v[2] * sp_;
+          const z1 = v[1] * sp_ + v[2] * cp;
+          return [v[0] * c - z1 * s, y1, v[0] * s + z1 * c];
+        }
+
+        // ---- offscreen canvases ----
+        const tmpCanvas = document.createElement("canvas");
+        tmpCanvas.width = W;
+        tmpCanvas.height = H;
+        const tmpCtx = tmpCanvas.getContext("2d");
+        const smallCanvas = document.createElement("canvas");
+        smallCanvas.width = W >> 3;
+        smallCanvas.height = H >> 3;
+        const smallCtx = smallCanvas.getContext("2d");
+
+        // ---- render ----
+        function render(t) {
+          const baseYaw = 0.6 + t * 0.34 + state.userYaw;
+          const gs = new Float32Array(NG);
+          for (let g = 0; g < NG; g++) {
+            const u = (t - gd[g]) / gu[g];
+            if (u <= 0) gs[g] = 0;
+            else if (u >= 1) gs[g] = 1;
+            else if (gkind[g] === 1) gs[g] = 1 - Math.pow(1 - u, 3);
+            else if (gkind[g] === 3) gs[g] = u;
+            else gs[g] = easeBack(Math.min(1, Math.max(0, u)));
+          }
+          const yaw = new Float32Array(NG);
+          for (let g = 0; g < NG; g++) {
+            yaw[g] = gyaw[g] === 1 ? 0.3 * Math.sin(t * 0.9) + 0.2 : baseYaw;
+          }
+          const gc = new Float32Array(NG),
+            gsn = new Float32Array(NG);
+          for (let g = 0; g < NG; g++) {
+            gc[g] = Math.cos(yaw[g]);
+            gsn[g] = Math.sin(yaw[g]);
+          }
+          const GL = [],
+            GH = [],
+            GV = [];
+          for (let g = 0; g < NG; g++) {
+            GL.push(toModel(L0, gc[g], gsn[g]));
+            GH.push(toModel(H0, gc[g], gsn[g]));
+            GV.push(toModel(ZERO_Z, gc[g], gsn[g]));
+          }
+
+          // active points
+          const activeIdx = [];
+          for (let i = 0; i < NP; i++) {
+            if (gs[GID[i]] > 0.002) activeIdx.push(i);
+          }
+          const nAct = activeIdx.length;
+
+          // make a mutable copy of backdrop (RGBA)
+          const imgData = new ImageData(new Uint8ClampedArray(backdrop), W, H);
+
+          if (nAct === 0) {
+            tmpCtx.putImageData(imgData, 0, 0);
+            ctx.drawImage(tmpCanvas, 0, 0);
+            return;
+          }
+
+          // growth + projection
+          const x1 = new Float32Array(nAct),
+            y1 = new Float32Array(nAct),
+            z1 = new Float32Array(nAct);
+          const y2 = new Float32Array(nAct),
+            z2 = new Float32Array(nAct);
+          const den = new Float32Array(nAct),
+            kf = new Float32Array(nAct);
+          const cx = new Int32Array(nAct),
+            cy = new Int32Array(nAct);
+          const ok = new Uint8Array(nAct);
+
+          for (let k = 0; k < nAct; k++) {
+            const i = activeIdx[k];
+            const g = GID[i];
+            let x = PX[i],
+              y = PY[i],
+              z = PZ[i];
+            const s = gs[g];
+            if (s !== 1 && gkind[g] !== 3) {
+              const f = s;
+              x = AXp[i] + (x - AXp[i]) * f;
+              y = AYp[i] + (y - AYp[i]) * f;
+              z = AZp[i] + (z - AZp[i]) * f;
+            }
+            const c = gc[g],
+              sn = gsn[g];
+            x1[k] = x * c + z * sn;
+            z1[k] = -x * sn + z * c;
+            y1[k] = y - CENTER_Y;
+            y2[k] = y1[k] * cp + z1[k] * sp_;
+            z2[k] = -y1[k] * sp_ + z1[k] * cp;
+            den[k] = z2[k] + CAM_D;
+            kf[k] = (CAM_F * state.zoom) / Math.max(den[k], 1e-3);
+            const px = Math.floor((W / 2 + x1[k] * kf[k]) / CW);
+            const py = Math.floor((H * 0.53 - y2[k] * kf[k]) / CH);
+            cx[k] = px;
+            cy[k] = py;
+            ok[k] =
+              den[k] >= 2 && px >= 0 && px < COLS && py >= 0 && py < ROWS
+                ? 1
+                : 0;
+          }
+
+          // z-buffer + owner
+          const zb = new Float32Array(COLS * ROWS).fill(Infinity);
+          const owner = new Int32Array(COLS * ROWS).fill(-1);
+          for (let k = 0; k < nAct; k++) {
+            if (!ok[k]) continue;
+            const i = activeIdx[k];
+            const ci = cy[k] * COLS + cx[k];
+            const zz = z2[k] - ZOFF[i];
+            if (zz < zb[ci]) {
+              zb[ci] = zz;
+              owner[ci] = i;
+            }
+          }
+
+          // gather winners
+          const cells = [],
+            winners = [];
+          for (let c = 0; c < COLS * ROWS; c++) {
+            if (owner[c] >= 0) {
+              cells.push(c);
+              winners.push(owner[c]);
+            }
+          }
+          const nWin = cells.length;
+
+          if (nWin > 0) {
+            const buf = imgData.data;
+            for (let w = 0; w < nWin; w++) {
+              const cell = cells[w];
+              const pi = winners[w];
+              const g = GID[pi];
+              const em = EM[pi];
+
+              const nx = NX[pi],
+                ny = NY[pi],
+                nz = NZ[pi];
+              const gl = GL[g],
+                gh = GH[g],
+                gv = GV[g];
+
+              const d = Math.max(0, nx * gl[0] + ny * gl[1] + nz * gl[2]);
+              const sh = 0.3 + 0.95 * d;
+              let r = CR[pi] * sh * 1.04;
+              let gg = CG[pi] * sh * 0.97;
+              let b = CB[pi] * sh * 0.86;
+
+              const spc = SP[pi];
+              const f = Math.min(
+                1,
+                Math.max(0, nx * gv[0] + ny * gv[1] + nz * gv[2]),
+              );
+              const rim = spc > 0.6 ? 0.4 + 0.6 * Math.pow(f, 0.55) : 1.0;
+              r *= rim;
+              gg *= rim;
+              b *= rim;
+
+              const h = Math.max(0, nx * gh[0] + ny * gh[1] + nz * gh[2]);
+              const q = spc > 0 ? Math.pow(h, 10) * spc * 255 * 0.95 : 0;
+              r += q;
+              gg += q * 0.95;
+              b += q * 0.8;
+
+              const emb = em > 0 && em < 1 ? em * 0.5 : 0;
+              r += CR[pi] * emb;
+              gg += CG[pi] * emb;
+              b += CB[pi] * emb;
+
+              const mx = Math.max(r, gg, b);
+              let k2 = Math.min(1.3, 255 / Math.max(mx, 1e-3));
+              if (k2 < 1) k2 = 1;
+              r *= k2;
+              gg *= k2;
+              b *= k2;
+
+              const lit = em >= 1;
+              if (lit) {
+                const tw = 0.78 + 0.22 * Math.sin(t * 2.7 + RN[pi] * 80);
+                const ss = gs[g];
+                r = CR[pi] * tw * ss * 1.15;
+                gg = CG[pi] * tw * ss * 1.15;
+                b = CB[pi] * tw * ss * 1.15;
+              }
+              r = Math.min(255, r);
+              gg = Math.min(255, gg);
+              b = Math.min(255, b);
+
+              const lum = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
+              const solid = SOLID_G[g];
+              let gi;
+              if (solid)
+                gi = Math.floor(lum * 8 * 0.95 + 3.2 + (RN[pi] - 0.5) * 0.7);
+              else gi = Math.floor(lum * 8 * 0.9 + 2.0 + (RN[pi] - 0.5) * 2.4);
+              gi = Math.min(RAMP_N - 1, Math.max(2, gi));
+
+              const bgc_r = Math.floor(r * 0.16),
+                bgc_g = Math.floor(gg * 0.16),
+                bgc_b = Math.floor(b * 0.16);
+              const fgc_r = Math.min(255, Math.floor(r * 1.4));
+              const fgc_g = Math.min(255, Math.floor(gg * 1.4));
+              const fgc_b = Math.min(255, Math.floor(b * 1.4));
+
+              const cellY = Math.floor(cell / COLS);
+              const cellX = cell % COLS;
+              const baseY = cellY * CH;
+              const baseX = cellX * CW;
+              const glyphOffset = gi * CH * CW;
+              for (let gy = 0; gy < CH; gy++) {
+                for (let gx = 0; gx < CW; gx++) {
+                  const mask = GM[glyphOffset + gy * CW + gx];
+                  const idx = ((baseY + gy) * W + (baseX + gx)) * 4;
+                  if (mask) {
+                    buf[idx] = fgc_r;
+                    buf[idx + 1] = fgc_g;
+                    buf[idx + 2] = fgc_b;
+                  } else {
+                    buf[idx] = bgc_r;
+                    buf[idx + 1] = bgc_g;
+                    buf[idx + 2] = bgc_b;
+                  }
+                  buf[idx + 3] = 255;
+                }
+              }
+            }
+          }
+
+          // composite
+          tmpCtx.putImageData(imgData, 0, 0);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.drawImage(tmpCanvas, 0, 0);
+
+          // glow
+          smallCtx.clearRect(0, 0, smallCanvas.width, smallCanvas.height);
+          smallCtx.drawImage(
+            tmpCanvas,
+            0,
+            0,
+            smallCanvas.width,
+            smallCanvas.height,
+          );
+          ctx.globalCompositeOperation = "lighter";
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(smallCanvas, 0, 0, W, H);
+
+          // stars
+          for (const [sx, sy, ss_, p, a] of stars) {
+            const v = a * (0.55 + 0.45 * Math.sin(t * 1.7 + p));
+            if (v < 0.02) continue;
+            ctx.fillStyle = `rgba(${Math.floor(255 * v)}, ${Math.floor(240 * v)}, ${Math.floor(220 * v)}, 1)`;
+            ctx.fillRect(sx, sy, ss_, ss_);
+          }
+          // flakes
+          for (const [fx, fy, fv, fs, p, a] of flakes) {
+            const yv = (fy + fv * t) % H;
+            const xv = (fx + 16 * Math.sin(t * 0.8 + p)) % W;
+            ctx.fillStyle = `rgba(${Math.floor(255 * a)}, ${Math.floor(250 * a)}, ${Math.floor(240 * a)}, 1)`;
+            ctx.fillRect(xv, yv, fs, fs);
+          }
+          ctx.globalCompositeOperation = "source-over";
+        }
+
+        // ---- loop ----
+        let lastTime = performance.now();
+        function tick(now) {
+          const dt = Math.min(0.1, (now - lastTime) / 1000);
+          lastTime = now;
+          if (!paused) simT += dt;
+          render(simT);
+          requestAnimationFrame(tick);
+        }
+
+        // ---- interaction ----
+        let dragging = false,
+          lastX = 0;
+        canvas.addEventListener("mousedown", (e) => {
+          if (e.button === 0) {
+            dragging = true;
+            lastX = e.clientX;
+            canvas.style.cursor = "grabbing";
+          }
+        });
+        window.addEventListener("mouseup", () => {
+          dragging = false;
+          canvas.style.cursor = "grab";
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (dragging) {
+            const dx = e.clientX - lastX;
+            state.userYaw += dx * 0.012 * (W / canvas.clientWidth);
+            lastX = e.clientX;
+          }
+        });
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            if (e.deltaY < 0) state.zoom = Math.min(2.2, state.zoom * 1.08);
+            else state.zoom = Math.max(0.6, state.zoom / 1.08);
+          },
+          { passive: false },
+        );
+        canvas.addEventListener("click", () => {
+          state.userYaw = 0;
+          state.zoom = 1.0;
+          simT = 0.0;
+          paused = false;
+        });
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space") {
+            e.preventDefault();
+            paused = !paused;
+          }
+        });
+
+        // start
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
 </html>
