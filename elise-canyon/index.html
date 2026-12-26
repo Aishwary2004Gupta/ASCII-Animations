@@ -1,17 +1,148 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elise Canyon Time Attack</title>
-<style>html,body{margin:0;overflow:hidden;background:#201820;color:#fff;font:14px system-ui;touch-action:none;user-select:none}
-.g{position:fixed;background:#1418208c;backdrop-filter:blur(8px);border:1px solid #fff3;border-radius:10px;padding:10px}
-#lap{left:10px;top:10px}#dash{right:10px;bottom:90px;text-align:center}#map{left:10px;bottom:90px}
-#tools{right:10px;top:10px}button{background:#fff2;color:#fff;border:0;border-radius:6px;padding:8px 10px}
-#big{position:fixed;inset:30% 0;text-align:center;font:800 64px system-ui;pointer-events:none;text-shadow:0 2px 12px #000}
-.pad{position:fixed;bottom:12px;display:flex;gap:8px}.pad button{width:62px;height:62px;background:#0006}
-#cr{position:fixed;right:10px;top:60px;font-size:11px;opacity:.8}a{color:#fff}</style>
-<div id="lap" class="g"></div><canvas id="map" class="g" width="140" height="140"></canvas>
-<div id="dash" class="g"><svg width="150" height="85" viewBox="0 0 150 85"><path d="M10 80A65 65 0 0 1 140 80" fill="none" stroke="#fff3" stroke-width="9"/><path id="tach" d="M10 80A65 65 0 0 1 140 80" fill="none" stroke="#ffb020" stroke-width="9" pathLength="100" stroke-dasharray="0 100"/><text id="spd" x="75" y="62" fill="#fff" font-size="32" text-anchor="middle">0</text><text id="gear" x="75" y="82" fill="#fff" font-size="15" text-anchor="middle">N</text></svg></div>
-<div id="tools" class="g"><button data-a="m">Mute</button> <button data-a="c">Camera</button> <button data-a="h">Lights</button> <button data-a="r">Reset</button> <button data-a="p">Pause</button></div>
-<div id="cr">“<a href="https://sketchfab.com/3d-models/lotus-elise-75e9045ac1af4cdbb69318108c81edfd">LOTUS ÉLISE</a>” by Stéphane Agullo, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, compressed</div>
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/><title>Elise Canyon Time Attack</title>
+<style>
+  html,
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #201820;
+    color: #fff;
+    font: 14px system-ui;
+    touch-action: none;
+    user-select: none;
+  }
+  .g {
+    position: fixed;
+    background: #1418208c;
+    backdrop-filter: blur(8px);
+    border: 1px solid #fff3;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  #lap {
+    left: 10px;
+    top: 10px;
+  }
+  #dash {
+    right: 10px;
+    bottom: 90px;
+    text-align: center;
+  }
+  #map {
+    left: 10px;
+    bottom: 90px;
+  }
+  #tools {
+    right: 10px;
+    top: 10px;
+  }
+  button {
+    background: #fff2;
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  #big {
+    position: fixed;
+    inset: 30% 0;
+    text-align: center;
+    font: 800 64px system-ui;
+    pointer-events: none;
+    text-shadow: 0 2px 12px #000;
+  }
+  .pad {
+    position: fixed;
+    bottom: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .pad button {
+    width: 62px;
+    height: 62px;
+    background: #0006;
+  }
+  #cr {
+    position: fixed;
+    right: 10px;
+    top: 60px;
+    font-size: 11px;
+    opacity: 0.8;
+  }
+  a {
+    color: #fff;
+  }
+</style>
+<div id="lap" class="g"></div>
+<canvas id="map" class="g" width="140" height="140"></canvas>
+<div id="dash" class="g">
+  <svg width="150" height="85" viewBox="0 0 150 85">
+    <path
+      d="M10 80A65 65 0 0 1 140 80"
+      fill="none"
+      stroke="#fff3"
+      stroke-width="9"
+    />
+    <path
+      id="tach"
+      d="M10 80A65 65 0 0 1 140 80"
+      fill="none"
+      stroke="#ffb020"
+      stroke-width="9"
+      pathLength="100"
+      stroke-dasharray="0 100"
+    />
+    <text
+      id="spd"
+      x="75"
+      y="62"
+      fill="#fff"
+      font-size="32"
+      text-anchor="middle"
+    >
+      0
+    </text>
+    <text
+      id="gear"
+      x="75"
+      y="82"
+      fill="#fff"
+      font-size="15"
+      text-anchor="middle"
+    >
+      N
+    </text>
+  </svg>
+</div>
+<div id="tools" class="g">
+  <button data-a="m">Mute</button> <button data-a="c">Camera</button>
+  <button data-a="h">Lights</button> <button data-a="r">Reset</button>
+  <button data-a="p">Pause</button>
+</div>
+<div id="cr">
+  “<a
+    href="https://sketchfab.com/3d-models/lotus-elise-75e9045ac1af4cdbb69318108c81edfd"
+    >LOTUS ÉLISE</a
+  >” by Stéphane Agullo,
+  <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
+  compressed
+</div>
 <div id="big">Loading 0%</div>
-<div class="pad" style="left:10px"><button data-k="l">◀</button><button data-k="r">▶</button></div>
-<div class="pad" style="right:10px"><button data-k="h">Drift</button><button data-k="b">▼</button><button data-k="f">▲</button></div>
-<script>if(location.protocol==='file:'){const b=document.getElementById('big');b.style.font='600 22px system-ui';b.textContent='Don’t open index.html directly. Double-click start.bat in this folder, or run: npm run dev'}</script>
+<div class="pad" style="left: 10px">
+  <button data-k="l">◀</button><button data-k="r">▶</button>
+</div>
+<div class="pad" style="right: 10px">
+  <button data-k="h">Drift</button><button data-k="b">▼</button
+  ><button data-k="f">▲</button>
+</div>
+<script>
+  if (location.protocol === "file:") {
+    const b = document.getElementById("big");
+    b.style.font = "600 22px system-ui";
+    b.textContent =
+      "Don’t open index.html directly. Double-click start.bat in this folder, or run: npm run dev";
+  }
+</script>
 <script type="module" src="/src/main.js"></script>
