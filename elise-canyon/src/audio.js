@@ -10,3 +10,4 @@ export function update(rpm, load, slip, v) { if (!A) return; const t = A.current
 export function pop(f = 110) { if (!A) return; const n = A.createOscillator(), g = A.createGain(), t = A.currentTime; n.type = 'square'; n.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); n.connect(g); g.connect(out); n.start(); n.stop(t + .16) }
 export function mute() { muted = !muted; if (out) out.gain.value = muted ? 0 : .6 }
 export function pause(p) { if (A) p ? A.suspend() : A.resume() }
+ 
