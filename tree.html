@@ -10,67 +10,76 @@
       padding: 0;
       box-sizing: border-box;
     }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
+    body {
       background: #0b0806;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       font-family: 'Courier New', monospace;
+    }
+    .canvas-wrapper {
+      position: relative;
+      box-shadow: 0 0 60px rgba(200, 120, 40, 0.25);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #080706;
     }
     canvas {
       display: block;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: auto;
       cursor: grab;
     }
     canvas:active {
       cursor: grabbing;
     }
     .controls {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
+      margin-top: 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 20px;
+      gap: 10px 24px;
       align-items: center;
       justify-content: center;
       color: #b8a88a;
-      font-size: 13px;
+      font-size: 14px;
       letter-spacing: 0.3px;
-      background: rgba(20, 16, 12, 0.72);
-      padding: 8px 22px;
+      background: rgba(20, 16, 12, 0.8);
+      padding: 10px 24px;
       border-radius: 40px;
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(4px);
       border: 1px solid #3a2e22;
-      pointer-events: none;
-      user-select: none;
-      z-index: 10;
     }
     .controls kbd {
       background: #2a221c;
       border-radius: 4px;
-      padding: 1px 7px;
+      padding: 2px 8px;
       font-weight: bold;
       color: #e8dcc8;
       border: 1px solid #4d3e2e;
-      font-size: 12px;
+      font-size: 13px;
     }
     .controls span {
       display: flex;
       align-items: center;
-      gap: 5px;
-      white-space: nowrap;
+      gap: 6px;
     }
-    @media (max-width: 600px) {
-      .controls { font-size: 11px; padding: 6px 14px; gap: 6px 12px; }
-      .controls kbd { font-size: 11px; padding: 0 5px; }
+    .hint {
+      color: #7a6a56;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .hint a {
+      color: #b89e6a;
+      text-decoration: none;
     }
   </style>
 </head>
 <body>
-  <canvas id="treeCanvas"></canvas>
+  <div class="canvas-wrapper">
+    <canvas id="treeCanvas" width="1200" height="900"></canvas>
+  </div>
   <div class="controls">
     <span><kbd>Drag</kbd> rotate</span>
     <span><kbd>Scroll</kbd> zoom</span>
@@ -79,6 +88,7 @@
     <span><kbd>S</kbd> save PNG</span>
     <span><kbd>Esc</kbd> reset view</span>
   </div>
+  <div class="hint">✨ 3D ASCII Christmas tree · particle simulation</div>
 
   <script>
     (function() {
@@ -129,6 +139,7 @@
         if (k === undefined) k = 1.0;
         if (em === undefined) em = 0.0;
 
+        // Convert x to array if scalar
         let n;
         if (typeof x === 'number') {
           x = [x];
@@ -137,6 +148,7 @@
           n = x.length;
         }
 
+        // Broadcast helpers
         const B = (v) => {
           if (typeof v === 'number') {
             const arr = new Float32Array(n);
@@ -159,6 +171,7 @@
           colA = [col[0] || 0, col[1] || 0, col[2] || 0];
         }
 
+        // Normalize normals
         for (let i = 0; i < n; i++) {
           const l = Math.sqrt(nxA[i]*nxA[i] + nyA[i]*nyA[i] + nzA[i]*nzA[i]) || 1;
           nxA[i] /= l; nyA[i] /= l; nzA[i] /= l;
@@ -171,6 +184,7 @@
         const gidA = new Int32Array(n);
         gidA.fill(gid);
 
+        // Determine per-point colors
         let rArr, gArr, bArr;
         if (Array.isArray(colA) && colA.length === 3 && typeof colA[0] === 'number') {
           rArr = new Float32Array(n); gArr = new Float32Array(n); bArr = new Float32Array(n);
@@ -192,6 +206,7 @@
           }
         }
 
+        // Push
         const push = (key, arr) => {
           if (!_ch[key]) _ch[key] = [];
           _ch[key].push(arr);
@@ -211,6 +226,7 @@
         push('gid', gidA);
       }
 
+      // Group storage
       const G = { d: [], u: [], ax: [], ay: [], az: [], kind: [], yaw: [] };
       function group(delay, dur, ax, ay, az, kind, yaw) {
         if (ax === undefined) ax = 0;
@@ -228,6 +244,7 @@
         return G.d.length - 1;
       }
 
+      // Colors
       const NEEDLE_DARK = [9, 40, 20];
       const NEEDLE_MID = [24, 74, 38];
       const NEEDLE_LIGHT = [76, 124, 56];
@@ -243,6 +260,7 @@
       const tips = [], lights = [];
 
       function needleColor(depth, tip) {
+        // depth: array or scalar, tip: array or scalar
         const n = (typeof depth === 'number') ? 1 : depth.length;
         const dA = (typeof depth === 'number') ? [depth] : depth;
         const tA = (typeof tip === 'number') ? [tip] : tip;
@@ -269,6 +287,7 @@
         const ca = Math.cos(a), sa = Math.sin(a);
         const axis = (s) => [ca * L * s, y0 + L * (0.11 * s - 0.31 * s * s), sa * L * s];
 
+        // Main branch needles
         const n = Math.floor(L * 86 * DENS);
         if (n > 0) {
           const s = new Float32Array(n);
@@ -288,7 +307,7 @@
           for (let i = 0; i < n; i++) {
             x[i] = px[i] - sa * lat[i];
             z[i] = pz[i] + ca * lat[i];
-            y[i] = py[i] + (rng() - 0.5) * 0.16;
+            y[i] = py[i] + (rng() - 0.5) * 0.16; // U(-.6,.6)*0.08 *2? actually -0.08..0.08
           }
 
           const depth = new Float32Array(n);
@@ -311,6 +330,7 @@
           add(x, y, z, nxs, nys, nzs, col, 0.08, gTree, k);
         }
 
+        // Side twigs
         const nt = Math.floor(L * 3.4) + 3;
         for (let kk = 0; kk < nt; kk++) {
           const sk = 0.07 + 0.88 * (kk + 0.5) / nt;
@@ -403,6 +423,7 @@
           y += 0.38;
           level++;
         }
+        // Top needles
         const n = 1400;
         const yA = U(9.6, 10.9, n);
         const rA = new Float32Array(n), aA = new Float32Array(n);
@@ -573,6 +594,7 @@
           if (!ok) continue;
           placed.push([cx, cy, cz, rad]);
         }
+        // Random order
         for (let i = placed.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
           [placed[i], placed[j]] = [placed[j], placed[i]];
@@ -601,6 +623,7 @@
             k[j] = frost ? (0.82 + 0.3 * rng()) : 0.95;
           }
           add(x, y, z, nx, ny, nz, col, glossy ? 1.0 : 0.3, g, k);
+          // top cap
           const capN = 22;
           const capX = new Float32Array(capN), capY = new Float32Array(capN), capZ = new Float32Array(capN);
           const capNx = new Float32Array(capN), capNy = new Float32Array(capN), capNz = new Float32Array(capN);
@@ -636,36 +659,37 @@
           const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
           const nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n);
           const k = new Float32Array(n);
-          const rArr = new Float32Array(n), gArr = new Float32Array(n), bArr = new Float32Array(n);
-          const spArr = new Float32Array(n);
-          for (let i = 0; i < n; i++) {
-            const u = rng(), v = rng();
-            const p = [0, 0, 0];
-            p[ax] = sg * dim[ax] / 2;
-            p[a1] = (u - 0.5) * dim[a1];
-            p[a2] = (v - 0.5) * dim[a2];
-            p[1] += h / 2;
-            x[i] = p[0]; y[i] = p[1]; z[i] = p[2];
-            nx[i] = 0; ny[i] = 0; nz[i] = 0;
-            nx[ax] = sg;
-            const rib = Math.abs(u - 0.5) < 0.085 || Math.abs(v - 0.5) < 0.085;
-            const edge = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) < 0.035;
-            let kk = (sg > 0 && ax === 1 ? 1.0 : 0.88) * 0.82;
-            let cr = paper[0], cg = paper[1], cb = paper[2];
-            if (kind === "grey") {
-              const dots = (((Math.floor(u * dim[a1] * 5) + Math.floor(v * dim[a2] * 5)) % 2) === 0) && (rng() < 0.8);
-              if (dots) { cr = 205; cg = 208; cb = 216; }
-            } else {
-              kk *= 0.9 + 0.2 * rng();
-              if (rng() < 0.05) kk *= 0.7;
-            }
-            if (edge) kk *= 0.6;
-            if (rib) { cr = RIB[0]; cg = RIB[1]; cb = RIB[2]; kk = 1.0; }
-            rArr[i] = cr; gArr[i] = cg; bArr[i] = cb; k[i] = kk;
-            spArr[i] = rib ? 0.4 : 0.15;
-          }
-          add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], spArr, g, k);
+const rArr = new Float32Array(n), gArr = new Float32Array(n), bArr = new Float32Array(n);
+const spArr = new Float32Array(n);
+for (let i = 0; i < n; i++) {
+  const u = rng(), v = rng();
+  const p = [0, 0, 0];
+  p[ax] = sg * dim[ax] / 2;
+  p[a1] = (u - 0.5) * dim[a1];
+  p[a2] = (v - 0.5) * dim[a2];
+  p[1] += h / 2;
+  x[i] = p[0]; y[i] = p[1]; z[i] = p[2];
+  nx[i] = 0; ny[i] = 0; nz[i] = 0;
+  nx[ax] = sg;
+  const rib = Math.abs(u - 0.5) < 0.085 || Math.abs(v - 0.5) < 0.085;
+  const edge = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) < 0.035;
+  let kk = (sg > 0 && ax === 1 ? 1.0 : 0.88) * 0.82;
+  let cr = paper[0], cg = paper[1], cb = paper[2];
+  if (kind === "grey") {
+    const dots = (((Math.floor(u * dim[a1] * 5) + Math.floor(v * dim[a2] * 5)) % 2) === 0) && (rng() < 0.8);
+    if (dots) { cr = 205; cg = 208; cb = 216; }
+  } else {
+    kk *= 0.9 + 0.2 * rng();
+    if (rng() < 0.05) kk *= 0.7;
+  }
+  if (edge) kk *= 0.6;
+  if (rib) { cr = RIB[0]; cg = RIB[1]; cb = RIB[2]; kk = 1.0; }
+  rArr[i] = cr; gArr[i] = cg; bArr[i] = cb; k[i] = kk;
+  spArr[i] = rib ? 0.4 : 0.15;
+}
+add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], spArr, g, k);
         }
+        // Bow loops
         const bt = h + 0.02, bs = Math.min(w, d) * 1.25;
         const loop = (ox, oz, rx, rz, ry, tilt) => {
           const n = 190;
@@ -689,6 +713,7 @@
         loop(0.26 * bs, 0, 0.27 * bs, 0.11 * bs, 0.13, -0.4);
         loop(0, -0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
         loop(0, 0.2 * bs, 0.11 * bs, 0.22 * bs, 0.11, 0);
+        // knot
         const knotN = 80;
         const kx = new Float32Array(knotN), ky = new Float32Array(knotN), kz = new Float32Array(knotN);
         const knx = new Float32Array(knotN), kny = new Float32Array(knotN), knz = new Float32Array(knotN);
@@ -704,6 +729,7 @@
           kk[i] = 0.75;
         }
         place(kx, ky, kz, knx, kny, knz, RIB, 0.5, kk);
+        // Ribbon tails
         for (const t of [-1, 1]) {
           const n = 110;
           const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
@@ -761,6 +787,7 @@
         cat[k] = out;
       }
 
+      // Sort by gid
       const NP = cat.x.length;
       const order = new Uint32Array(NP);
       for (let i = 0; i < NP; i++) order[i] = i;
@@ -842,6 +869,7 @@
         }
       }
 
+      // Stars & snowflakes
       const stars = [];
       for (let i = 0; i < 150; i++) {
         stars.push([rng() * W, rng() * H, rng() < 0.2 ? 2 : 1, rng() * TAU, U(0.15, 0.55)]);
@@ -884,15 +912,9 @@
 
       const state = { userYaw: 0.0, zoom: 1.0 };
 
+      // Pre-allocate
       const zb = new Float32Array(COLS * ROWS);
       const owner = new Int32Array(COLS * ROWS);
-
-      // Offscreen buffer for the ASCII layer
-      const off = document.createElement('canvas');
-      off.width = W; off.height = H;
-      const octx = off.getContext('2d');
-      const oimg = octx.createImageData(W, H);
-      const obuf = oimg.data;
 
       function render(t) {
         // ── Group visibility ──
@@ -920,6 +942,7 @@
         const gc = new Float32Array(NG), gsn = new Float32Array(NG);
         for (let g = 0; g < NG; g++) { gc[g] = Math.cos(yaw[g]); gsn[g] = Math.sin(yaw[g]); }
 
+        // Transform lights per group
         const GLx = new Float32Array(NG), GLy = new Float32Array(NG), GLz = new Float32Array(NG);
         const GHx = new Float32Array(NG), GHy = new Float32Array(NG), GHz = new Float32Array(NG);
         const GVx = new Float32Array(NG), GVy = new Float32Array(NG), GVz = new Float32Array(NG);
@@ -933,13 +956,16 @@
           GVx[g] = v[0]; GVy[g] = v[1]; GVz[g] = v[2];
         }
 
+        // ── Flatten points ──
         const sArr = new Float32Array(NP);
         for (let i = 0; i < NP; i++) sArr[i] = gs[GID[i]];
 
+        // Selection indices (active points)
         const act = [];
         for (let i = 0; i < NP; i++) if (sArr[i] > 0.002) act.push(i);
         const nAct = act.length;
 
+        // Project
         const sx = new Int32Array(nAct), sy = new Int32Array(nAct);
         const zz = new Float32Array(nAct);
         const valid = new Uint8Array(nAct);
@@ -975,6 +1001,7 @@
           }
         }
 
+        // Z-buffer
         zb.fill(Infinity);
         owner.fill(-1);
         for (let k = 0; k < nAct; k++) {
@@ -986,6 +1013,7 @@
           }
         }
 
+        // Shade visible cells
         const cells = [];
         const piArr = [];
         for (let cell = 0; cell < COLS * ROWS; cell++) {
@@ -996,8 +1024,10 @@
         }
         const nCells = cells.length;
 
-        obuf.set(backdrop);
+        // Prepare output
+        buf.set(backdrop);
 
+        // Compute colors
         for (let ci = 0; ci < nCells; ci++) {
           const pi = piArr[ci];
           const g = GID[pi];
@@ -1039,9 +1069,11 @@
             Math.floor(lum * 8 * 0.9 + 2.0 + (RN[pi] - 0.5) * 2.4);
           gi = Math.min(RAMP_N - 1, Math.max(2, gi));
 
+          // Background & foreground colors
           const bgR = r * 0.16, bgG = gg * 0.16, bgB = b * 0.16;
           const fgR = Math.min(255, r * 1.4), fgG = Math.min(255, gg * 1.4), fgB = Math.min(255, b * 1.4);
 
+          // Draw glyph
           const cell = cells[ci];
           const cr = Math.floor(cell / COLS), cc = cell % COLS;
           const glyph = gi;
@@ -1053,41 +1085,34 @@
               const idx = (py * W + px) * 3;
               const mask = GM[glyph * CH * CW + j * CW + i];
               if (mask) {
-                obuf[idx] = Math.min(255, fgR);
-                obuf[idx + 1] = Math.min(255, fgG);
-                obuf[idx + 2] = Math.min(255, fgB);
+                buf[idx] = Math.min(255, fgR);
+                buf[idx + 1] = Math.min(255, fgG);
+                buf[idx + 2] = Math.min(255, fgB);
               } else {
-                obuf[idx] = bgR;
-                obuf[idx + 1] = bgG;
-                obuf[idx + 2] = bgB;
+                buf[idx] = bgR;
+                buf[idx + 1] = bgG;
+                buf[idx + 2] = bgB;
               }
             }
           }
         }
 
-        octx.putImageData(oimg, 0, 0);
-
-        // Draw the ASCII layer stretched to the full viewport
-        const cw = canvas.width, ch = canvas.height;
-        ctx.drawImage(off, 0, 0, W, H, 0, 0, cw, ch);
+        // Simple blur pass (simulated by low-pass scaling — we skip expensive upscaling, just do direct)
+        ctx.putImageData(imgData, 0, 0);
 
         // Stars
         ctx.globalCompositeOperation = 'lighter';
         for (const [sx, sy, ss_, p, a] of stars) {
           const v = a * (0.55 + 0.45 * Math.sin(t * 1.7 + p));
           ctx.fillStyle = `rgba(${Math.floor(255 * v)},${Math.floor(240 * v)},${Math.floor(220 * v)},1)`;
-          const px = (sx / W) * cw;
-          const py = (sy / H) * ch;
-          const sz = Math.max(1, Math.round(ss_ * cw / W * 2));
-          ctx.fillRect(Math.floor(px), Math.floor(py), sz, sz);
+          ctx.fillRect(Math.floor(sx), Math.floor(sy), ss_, ss_);
         }
         // Snowflakes
         for (const [fx, fy, fv, fs, p, a] of flakes) {
-          const yv = ((fy + fv * t) % H) / H * ch;
-          const xv = ((fx + 16 * Math.sin(t * 0.8 + p)) % W) / W * cw;
+          const yv = (fy + fv * t) % H;
+          const xv = (fx + 16 * Math.sin(t * 0.8 + p)) % W;
           ctx.fillStyle = `rgba(${Math.floor(255 * a)},${Math.floor(250 * a)},${Math.floor(240 * a)},1)`;
-          const sz = Math.max(1, Math.round(fs * cw / W * 2));
-          ctx.fillRect(Math.floor(xv), Math.floor(yv), sz, sz);
+          ctx.fillRect(Math.floor(xv), Math.floor(yv), fs, fs);
         }
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -1143,14 +1168,19 @@
         }
       });
 
-      // Resize: keep canvas backing store at W×H but CSS fills viewport
+      // Resize handling
       function resizeCanvas() {
-        canvas.style.width = window.innerWidth + 'px';
-        canvas.style.height = window.innerHeight + 'px';
+        const wrapper = canvas.parentElement;
+        const maxW = Math.min(window.innerWidth * 0.95, 1400);
+        const maxH = window.innerHeight * 0.82;
+        const scale = Math.min(maxW / W, maxH / H);
+        canvas.style.width = Math.floor(W * scale) + 'px';
+        canvas.style.height = Math.floor(H * scale) + 'px';
       }
       window.addEventListener('resize', resizeCanvas);
       resizeCanvas();
 
+      // Start
       console.log(`  ${NP} points in ${NG} groups`);
       requestAnimationFrame(animate);
     })();
