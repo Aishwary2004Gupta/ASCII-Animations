@@ -659,34 +659,35 @@
           const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
           const nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n);
           const k = new Float32Array(n);
-          const rArr = new Float32Array(n), gArr = new Float32Array(n), bArr = new Float32Array(n);
-          for (let i = 0; i < n; i++) {
-            const u = rng(), v = rng();
-            const p = [0, 0, 0];
-            p[ax] = sg * dim[ax] / 2;
-            p[a1] = (u - 0.5) * dim[a1];
-            p[a2] = (v - 0.5) * dim[a2];
-            p[1] += h / 2;
-            x[i] = p[0]; y[i] = p[1]; z[i] = p[2];
-            nx[i] = 0; ny[i] = 0; nz[i] = 0;
-            nx[ax] = sg;
-            const rib = Math.abs(u - 0.5) < 0.085 || Math.abs(v - 0.5) < 0.085;
-            const edge = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) < 0.035;
-            let kk = (sg > 0 && ax === 1 ? 1.0 : 0.88) * 0.82;
-            let cr = paper[0], cg = paper[1], cb = paper[2];
-            if (kind === "grey") {
-              const dots = (((Math.floor(u * dim[a1] * 5) + Math.floor(v * dim[a2] * 5)) % 2) === 0) && (rng() < 0.8);
-              if (dots) { cr = 205; cg = 208; cb = 216; }
-            } else {
-              kk *= 0.9 + 0.2 * rng();
-              if (rng() < 0.05) kk *= 0.7;
-            }
-            if (edge) kk *= 0.6;
-            if (rib) { cr = RIB[0]; cg = RIB[1]; cb = RIB[2]; kk = 1.0; }
-            rArr[i] = cr; gArr[i] = cg; bArr[i] = cb; k[i] = kk;
-          }
-          // call add with per-point colors
-          add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], 0.15, g, k);
+const rArr = new Float32Array(n), gArr = new Float32Array(n), bArr = new Float32Array(n);
+const spArr = new Float32Array(n);
+for (let i = 0; i < n; i++) {
+  const u = rng(), v = rng();
+  const p = [0, 0, 0];
+  p[ax] = sg * dim[ax] / 2;
+  p[a1] = (u - 0.5) * dim[a1];
+  p[a2] = (v - 0.5) * dim[a2];
+  p[1] += h / 2;
+  x[i] = p[0]; y[i] = p[1]; z[i] = p[2];
+  nx[i] = 0; ny[i] = 0; nz[i] = 0;
+  nx[ax] = sg;
+  const rib = Math.abs(u - 0.5) < 0.085 || Math.abs(v - 0.5) < 0.085;
+  const edge = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) < 0.035;
+  let kk = (sg > 0 && ax === 1 ? 1.0 : 0.88) * 0.82;
+  let cr = paper[0], cg = paper[1], cb = paper[2];
+  if (kind === "grey") {
+    const dots = (((Math.floor(u * dim[a1] * 5) + Math.floor(v * dim[a2] * 5)) % 2) === 0) && (rng() < 0.8);
+    if (dots) { cr = 205; cg = 208; cb = 216; }
+  } else {
+    kk *= 0.9 + 0.2 * rng();
+    if (rng() < 0.05) kk *= 0.7;
+  }
+  if (edge) kk *= 0.6;
+  if (rib) { cr = RIB[0]; cg = RIB[1]; cb = RIB[2]; kk = 1.0; }
+  rArr[i] = cr; gArr[i] = cg; bArr[i] = cb; k[i] = kk;
+  spArr[i] = rib ? 0.4 : 0.15;
+}
+add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], spArr, g, k);
         }
         // Bow loops
         const bt = h + 0.02, bs = Math.min(w, d) * 1.25;
