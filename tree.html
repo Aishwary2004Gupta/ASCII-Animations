@@ -686,7 +686,7 @@
             rArr[i] = cr; gArr[i] = cg; bArr[i] = cb; k[i] = kk;
           }
           // call add with per-point colors
-          add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], rib ? 0.4 : 0.15, g, k);
+          add(x, y, z, nx, ny, nz, [rArr, gArr, bArr], 0.15, g, k);
         }
         // Bow loops
         const bt = h + 0.02, bs = Math.min(w, d) * 1.25;
