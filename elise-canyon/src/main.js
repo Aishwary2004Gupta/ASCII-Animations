@@ -7,6 +7,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {buildTrack,pts,tan,N} from './track.js';
 import {s,step,reset} from './physics.js';
 import {grade,paint,paints,rivals,skies,rain} from './effects.js';
+import {addNature} from './nature.js';
 import {loadCar} from './car.js';
 import * as audio from './audio.js';
 import {$,keys,bind,fmt,minimap} from './ui.js';
@@ -27,7 +28,7 @@ const sun=new T.DirectionalLight(0xffc88a,3.6);sun.castShadow=true;sun.shadow.ma
 // tyre smoke
 const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#ffff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
 const puffs=Array.from({length:70},()=>{const m=new T.Sprite(new T.SpriteMaterial({map:puffTex,color:0xcfcac4,transparent:true,opacity:0,depthWrite:false}));scene.add(m);return m});let pi=0,cy=null;
-buildTrack(scene);
+buildTrack(scene);const nature=addNature(scene);
 // skid marks
 const MAX=800,marks=new T.InstancedMesh(new T.PlaneGeometry(.22,.8).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x08080a,transparent:true,opacity:.55,depthWrite:false}),MAX),d=new T.Object3D();let mi=0;marks.count=0;marks.frustumCulled=false;scene.add(marks);
 const comp=new EffectComposer(R);comp.addPass(new RenderPass(scene,cam));comp.addPass(new UnrealBloomPass(new T.Vector2(512,512),.2,.3,1.2));comp.addPass(new OutputPass());const fx=grade();comp.addPass(fx);
@@ -39,7 +40,7 @@ function restart(){reset();count=3.5;lap=0;time=0;delta='';quarter=0;prev=590;li
 let car,riv,heads=[],eye,sky_=1,color=0;const drops=rain(scene);
 function weather(){const w=skies[sky_];sky.material.uniforms.over.value=w.over;sky.material.uniforms.night.value=w.night;env.add(sky);const old=envRT;envRT=pm.fromScene(env,0,1,2000);scene.environment=envRT.texture;old.dispose();scene.add(sky);
  sun.intensity=w.sun;hemi.intensity=w.hemi;scene.fog.color.set(w.fog);scene.fog.far=w.far;R.toneMappingExposure=w.exp;drops.mesh.visible=w.name=='Rain';
- scene.traverse(o=>{if(o.isMesh&&o.material.bumpMap){o.material.roughness=w.rough;o.material.metalness=w.metal}});heads.forEach(h=>h.intensity=lights&&(w.night||w.name=='Rain')?250:0);$('wx').textContent=w.name}restart();
+ scene.traverse(o=>{if(o.isMesh&&o.material.bumpMap){o.material.roughness=w.rough;o.material.metalness=w.metal}});heads.forEach(h=>h.intensity=lights&&(w.night||w.name=='Rain')?250:0);nature.tint(w);$('wx').textContent=w.name}restart();
 bind(a=>{audio.start();if(a=='c')view=(view+1)%6;if(a=='t'&&car){sky_=(sky_+1)%4;weather()}if(a=='k'&&car)paint(car.root,paints[color=(color+1)%5]);if(a=='m')audio.mute();if(a=='r'){restart();riv?.reset()}
  if(a=='l'){lights=!lights;if(car)weather()}
  if(a=='p'){paused=!paused;orbit.enabled=paused;audio.pause(paused);if(paused)orbit.target.set(s.x,.7,s.z)}});
@@ -48,7 +49,7 @@ try{car=await loadCar(p=>$('big').textContent=`Loading ${p*100|0}%`)}catch(e){$(
 riv=rivals(scene,car);riv.reset();paint(car.root,paints[0]);scene.add(car.root);
 {const p=car.root.getObjectByName('LOTUS-def3Layer12');car.root.updateMatrixWorld(true);eye=car.root.worldToLocal(new T.Box3().setFromObject(p).getCenter(new T.Vector3())).add(new T.Vector3(0,.3,-.45))}
 for(const x of[-.55,.55]){const l=new T.SpotLight(0xfff0d8,0,70,.5,.6,1.6);l.position.set(x,.65,1.8);l.target.position.set(x,0,18);car.root.add(l,l.target);heads.push(l)}
-weather();
+weather();[car.root,...riv.list.map(r=>r.m)].forEach(nature.ground);
 const clock=new T.Clock(),want=new T.Vector3(),look=new T.Vector3();cam.position.set(s.x,4,s.z-8);
 R.setAnimationLoop(()=>{
  const dt=Math.min(clock.getDelta(),.033);
@@ -84,5 +85,5 @@ R.setAnimationLoop(()=>{
   minimap(pts,s);
  }else{$('big').textContent='Paused';orbit.update()}
  fx.uniforms.speed.value=view<4&&!paused?(s.v/52)**2+(s.boosting?.4:0):0;drops.update(dt,cam);$('boost').style.width=s.boost*100+'%';
- comp.render();
+ nature.update(clock.elapsedTime);comp.render();
 });
