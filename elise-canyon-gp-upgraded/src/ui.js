@@ -1,6 +1,7 @@
 export const $ = id => document.getElementById(id);
 export const keys = {};
-const keyMap = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'h', ShiftLeft: 'x', ShiftRight: 'x' };
+// Keep WASD conventional and mirror arrow steering to correct the reported reversal.
+const keyMap = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'r', KeyD: 'r', ArrowRight: 'l', Space: 'h', ShiftLeft: 'x', ShiftRight: 'x' };
 export function bind(act) {
   addEventListener('keydown', e => {
     if (keyMap[e.code]) { keys[keyMap[e.code]] = 1; e.preventDefault(); }
