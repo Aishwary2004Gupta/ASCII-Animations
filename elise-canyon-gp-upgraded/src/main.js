@@ -13,7 +13,7 @@ import * as audio from './audio.js';
 import { $, keys, bind, fmt, minimap } from './ui.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
 renderer.outputColorSpace = T.SRGBColorSpace;
@@ -47,7 +47,7 @@ let envRT = pmrem.fromScene(env, 0, 0.1, 2000);
 scene.environment = envRT.texture; scene.environmentIntensity = 1.05; scene.add(sky);
 const hemi = new T.HemisphereLight(0xb7d5ed, 0x3b3428, 0.66); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffc88a, 3.8);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 78, bottom: -78, far: 240 });
 sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
@@ -187,6 +187,7 @@ weather();
 nature.ground(car.root);
 
 const clock = new T.Clock(), wanted = new T.Vector3(), look = new T.Vector3();
+let nextMapDraw = 0;
 camera.position.set(s.x, s.y + 4, s.z - 9);
 function bestAt(i) {
   if (!best?.line?.length) return null;
@@ -321,7 +322,8 @@ renderer.setAnimationLoop(() => {
     $('lap').querySelector('.time').textContent = fmt(lap ? time : 0);
     $('last').textContent = fmt(lastLap); $('best').textContent = fmt(best?.t);
     $('boost').style.width = s.boost * 100 + '%';
-    minimap(pts, s); updateAdvice();
+    if (clock.elapsedTime >= nextMapDraw) { minimap(pts, s); nextMapDraw = clock.elapsedTime + 0.12; }
+    updateAdvice();
   } else {
     $('big').textContent = 'PAUSED'; orbit.update();
   }
