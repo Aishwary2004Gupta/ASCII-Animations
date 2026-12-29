@@ -38,26 +38,25 @@
       if (Array.isArray(o.material)) o.material = o.material.map(tune);
       else o.material = tune(o.material);
     });
-  } 
+  }
   export const skies = [
-      { name: 'Golden Hour', over: 0, night: 0, sun: 3.8, hemi: 0.66, fog: 0xb9c7cc, far: 950, exp: 0.98, rough: 0.76, metal: 0.08 },
-      { name: 'Overcast', over: 1, night: 0, sun: 1.7, hemi: 1.55, fog: 0x9caab0, far: 720, exp: 1.05, rough: 0.62, metal: 0.2 },
-      { name: 'Rain', over: 1, night: 0, sun: 0.55, hemi: 0.9, fog: 0x707c82, far: 400, exp: 0.9, rough: 0.16, metal: 0.45 },
-      { name: 'Night', over: 0, night: 1, sun: 0.28, hemi: 0.22, fog: 0x080c14, far: 530, exp: 1.0, rough: 0.34, metal: 0.28 }
-    ];
-    export function rain(scene) {
-      const n = 2500, a = new Float32Array(n * 6);
-      for (let i = 0; i < n; i++) { const x = Math.random() * 50 - 25, y = Math.random() * 18, z = Math.random() * 50 - 25; a.set([x, y, z, x + 0.03, y + 0.55, z], i * 6); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
-      const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xc5d7e4, transparent: true, opacity: 0.34 }));
-      l.frustumCulled = false; l.visible = false; scene.add(l);
-      return {
-        mesh: l,
-        update(dt, cam) {
-          if (!l.visible) return;
-          for (let i = 0; i < n; i++) { let y = a[i * 6 + 1] - 24 * dt; if (y < 0) y += 18; a[i * 6 + 1] = y; a[i * 6 + 4] = y + 0.55; }
-          g.attributes.position.needsUpdate = true; l.position.set(cam.position.x, cam.position.y - 6, cam.position.z);
-        }
-      };
-    }
-  
+    { name: 'Golden Hour', over: 0, night: 0, sun: 3.8, hemi: 0.66, fog: 0xb9c7cc, far: 950, exp: 0.98, rough: 0.76, metal: 0.08 },
+    { name: 'Overcast', over: 1, night: 0, sun: 1.7, hemi: 1.55, fog: 0x9caab0, far: 720, exp: 1.05, rough: 0.62, metal: 0.2 },
+    { name: 'Rain', over: 1, night: 0, sun: 0.55, hemi: 0.9, fog: 0x707c82, far: 400, exp: 0.9, rough: 0.16, metal: 0.45 },
+    { name: 'Night', over: 0, night: 1, sun: 0.28, hemi: 0.22, fog: 0x080c14, far: 530, exp: 1.0, rough: 0.34, metal: 0.28 }
+  ];
+  export function rain(scene) {
+    const n = 2500, a = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) { const x = Math.random() * 50 - 25, y = Math.random() * 18, z = Math.random() * 50 - 25; a.set([x, y, z, x + 0.03, y + 0.55, z], i * 6); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
+    const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xc5d7e4, transparent: true, opacity: 0.34 }));
+    l.frustumCulled = false; l.visible = false; scene.add(l);
+    return {
+      mesh: l,
+      update(dt, cam) {
+        if (!l.visible) return;
+        for (let i = 0; i < n; i++) { let y = a[i * 6 + 1] - 24 * dt; if (y < 0) y += 18; a[i * 6 + 1] = y; a[i * 6 + 4] = y + 0.55; }
+        g.attributes.position.needsUpdate = true; l.position.set(cam.position.x, cam.position.y - 6, cam.position.z);
+      }
+    };
+  }
