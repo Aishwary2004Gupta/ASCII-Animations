@@ -14,11 +14,11 @@ export function addNature(scene){
  const needles=new T.MeshStandardMaterial({map:tex(256,128,branch),alphaTest:.4,side:T.DoubleSide,roughness:.9});
  needles.onBeforeCompile=s=>{s.uniforms.time=time;s.vertexShader='uniform float time;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(time*1.3+instanceMatrix[3].x+position.y*.4)*position.y*.006;')};
  const bark=new T.MeshStandardMaterial({color:0x2c211a,roughness:1}),trunk=new T.CylinderGeometry(.05,.34,12,7).translate(0,6,0);
- for(let v=0;v<3;v++){const leaves=scatter(scene,foliage(),needles,420,d=>{near(d,11.5,48);return .55+R()*.75},true),t=new T.InstancedMesh(trunk,bark,420);t.instanceMatrix=leaves.instanceMatrix;t.castShadow=true;scene.add(t)}
+ for(let v=0;v<2;v++){const leaves=scatter(scene,foliage(),needles,260,d=>{near(d,11.5,48);return .55+R()*.75},true),t=new T.InstancedMesh(trunk,bark,260);t.instanceMatrix=leaves.instanceMatrix;t.castShadow=true;scene.add(t)}
  const card=mergeGeometries([0,1].map(i=>new T.PlaneGeometry(5.5,12).translate(0,6,0).rotateY(i*1.57))),nn=card.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,0,1,0);
  const far=new T.MeshStandardMaterial({map:tex(128,256,silhouette),alphaTest:.4,side:T.DoubleSide,roughness:1});
- scatter(scene,card,far,2600,d=>{near(d,45,400);return .6+R()*.7});
- scatter(scene,card,far,26000,d=>{let x,z,h;do{const a=R()*6.3,r=228+R()*R()*270;x=Math.cos(a)*r;z=Math.sin(a)*r;h=peak(x,z)}while(h>115+fbm(x/30,z/30)*50);d.position.set(x,h-1.5,z);return .55+R()*.6});
+ scatter(scene,card,far,1100,d=>{near(d,45,400);return .6+R()*.7});
+ scatter(scene,card,far,9000,d=>{let x,z,h;do{const a=R()*6.3,r=228+R()*R()*270;x=Math.cos(a)*r;z=Math.sin(a)*r;h=peak(x,z)}while(h>115+fbm(x/30,z/30)*50);d.position.set(x,h-1.5,z);return .55+R()*.6});
  // dark craggy rock walls beside the road
  const rock=new T.MeshStandardMaterial({color:0x77756f,roughness:.75,flatShading:true,side:T.DoubleSide,map:tex(256,256,g=>{g.fillStyle='#6d6a64';g.fillRect(0,0,256,256);for(let i=0;i<4000;i++){g.fillStyle=['#3b3a37','#8e8a80','#4f5540','#55524c'][i%4];g.fillRect(R()*256,R()*256,1+R()*9,1+R()*3)}})});
  for(const[a,b,s]of[[95,215,1],[345,455,-1],[240,300,1]]){const p=[],uv=[],W=11,at=(i,j)=>{const t=tan[i],x0=pts[i].x+t.z*s*10,z0=pts[i].z-t.x*s*10,end=Math.min(1,(i-a)/14,(b-i)/14),o=9.6+j*.75+(j?fbm(i*.23,j*.8)*6-2:0),x=pts[i].x+t.z*s*o,z=pts[i].z-t.x*s*o,y=clear(x0,z0,9)?j/(W-1)*(5+fbm(i*.09,3)*13)*end+(j?fbm(i*.4,j)*2.2-1:0):-1;return[x,y,z,i*.2,j*.3]};
