@@ -1,3 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elise Canyon Drive</title>
+<style>
+:root{color-scheme:dark;--glass:rgba(10,17,23,.74);--line:rgba(255,255,255,.14);--muted:#a5b0b8;--red:#fa3c37;--gold:#f0b84a;--green:#75e3b0}
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#a9b6b7;color:#f5f7f8;font:13px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none}
+.g{position:fixed;background:var(--glass);backdrop-filter:blur(13px) saturate(1.22);border:1px solid var(--line);box-shadow:0 12px 36px #06101838;border-radius:10px}
+.kicker{font-size:9px;letter-spacing:.18em;font-weight:800;color:#98a5ad;text-transform:uppercase}
+#lap{left:18px;top:18px;width:206px;padding:14px 16px;font-variant-numeric:tabular-nums}
+#lap .time{font-size:30px;font-weight:750;letter-spacing:-.04em;line-height:1.15;margin:2px 0 9px}
+#lap .row{display:flex;justify-content:space-between;border-top:1px solid #fff1;padding-top:5px;margin-top:4px;color:#c5cdd2;font-size:11px}
+#splits{left:18px;top:170px;width:206px;padding:10px 13px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.split{border-right:1px solid #fff2;padding-right:5px}.split:last-child{border:0}.split b{display:block;font-variant-numeric:tabular-nums;font-size:12px;margin-top:2px;color:#eaf0f2}.split small{font-size:8px;letter-spacing:.13em;color:#8f9ba4}
+#rank{right:18px;top:18px;padding:11px 14px;width:142px;text-align:right}
+#wx{display:block;margin-top:4px;color:#aeb9c0;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+#tools{left:50%;top:18px;transform:translateX(-50%);display:flex;gap:5px;padding:6px;white-space:nowrap}
+button{background:#ffffff13;color:#eef2f4;border:1px solid #ffffff12;border-radius:6px;padding:7px 9px;font:650 11px system-ui;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:#ffffff27;border-color:#ffffff32}
+#mapbox{left:18px;bottom:18px;width:204px;padding:10px}
+#map{display:block;width:180px;height:180px;margin-top:5px;border-radius:5px;background:radial-gradient(ellipse at 50% 50%,#26343b,#10191e)}
+#maplabel{display:flex;justify-content:space-between;align-items:center}
+#dash{right:18px;bottom:18px;width:224px;height:204px;padding:9px;display:flex;align-items:center;justify-content:center}
+#dash svg{width:190px;height:190px}
+#rpm{font-size:9px;fill:#adb8bd;letter-spacing:.16em}
+#shift{position:absolute;top:18px;display:flex;gap:4px}
 #shift i{display:block;width:14px;height:4px;background:#ffffff26;border-radius:2px}
 #shift i.on{background:#f4c44d;box-shadow:0 0 8px #f4c44d88}
 #shift i.red{background:#fb433c;box-shadow:0 0 8px #fb433c88}
