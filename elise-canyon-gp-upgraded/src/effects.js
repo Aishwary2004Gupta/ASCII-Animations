@@ -1,7 +1,5 @@
 import * as T from 'three';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { pts, tan, N, length } from './track.js';
 
 export const grade = () => new ShaderPass({
   uniforms: { tDiffuse: { value: null }, speed: { value: 0 } },
@@ -40,32 +38,6 @@ export function paint(root, color) {
     if (Array.isArray(o.material)) o.material = o.material.map(tune);
     else o.material = tune(o.material);
   });
-}
-export function rivals(scene, car) {
-  const list = [1, 3, 2].map((c, n) => {
-    const m = clone(car.root);
-    m.traverse(o => { if (o.isMesh) o.userData = {}; });
-    paint(m, paints[c]); scene.add(m); return { m, n, prog: 0, v: 0 };
-  });
-  const place = r => {
-    const f = ((r.prog % N) + N) % N, i = f | 0, j = (i + 1) % N, k = f - i;
-    const lane = r.n === 1 ? 3.2 : -3.2, t = tan[i], q = new T.Vector3().lerpVectors(pts[i], pts[j], k);
-    q.x += t.z * lane; q.z -= t.x * lane; r.m.position.copy(q); r.m.rotation.y = Math.atan2(t.x, t.z);
-  };
-  return {
-    list,
-    reset() { list.forEach(r => { r.prog = -4 - r.n * 5; r.v = 0; place(r); }); },
-    update(dt, go, s) {
-      for (const r of list) {
-        const i = (((r.prog | 0) % N) + N) % N, bend = 1 - tan[i].dot(tan[(i + 16) % N]);
-        const target = go ? Math.max(24, 53 - bend * 60) * (1 - r.n * 0.035) : 0;
-        r.v += Math.max(-20 * dt, Math.min((8 - r.n * 0.5) * dt, target - r.v));
-        r.prog += r.v * dt / (length / N); place(r);
-        const dx = s.x - r.m.position.x, dz = s.z - r.m.position.z, d = Math.hypot(dx, dz);
-        if (d < 2.55 && d > 0.01) { s.x += dx / d * (2.55 - d); s.z += dz / d * (2.55 - d); s.v *= 1 - dt * 2.2; }
-      }
-    }
-  };
 }
 export const skies = [
   { name: 'Golden Hour', over: 0, night: 0, sun: 3.8, hemi: 0.66, fog: 0xb9c7cc, far: 950, exp: 0.98, rough: 0.76, metal: 0.08 },
