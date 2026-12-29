@@ -13,6 +13,34 @@
     ].join('\n')
   });
   export const paints = [0xb51412, 0xe0ad23, 0x164a83, 0xd6d7d3, 0x20252a];
+function physicalMaterial(src) {
+  const m = new T.MeshPhysicalMaterial({
+    color: src.color?.clone?.() ?? 0xffffff,
+    map: src.map ?? null,
+    alphaMap: src.alphaMap ?? null,
+    alphaTest: src.alphaTest ?? 0,
+    transparent: !!src.transparent,
+    opacity: Number.isFinite(src.opacity) ? src.opacity : 1,
+    side: src.side ?? T.FrontSide,
+    roughness: Number.isFinite(src.roughness) ? src.roughness : 0.5,
+    metalness: Number.isFinite(src.metalness) ? src.metalness : 0,
+    roughnessMap: src.roughnessMap ?? null,
+    metalnessMap: src.metalnessMap ?? null,
+    normalMap: src.normalMap ?? null,
+    normalScale: src.normalScale?.clone?.(),
+    bumpMap: src.bumpMap ?? null,
+    bumpScale: Number.isFinite(src.bumpScale) ? src.bumpScale : 1,
+    aoMap: src.aoMap ?? null,
+    aoMapIntensity: src.aoMapIntensity ?? 1,
+    emissive: src.emissive?.clone?.() ?? 0x000000,
+    emissiveMap: src.emissiveMap ?? null,
+    emissiveIntensity: src.emissiveIntensity ?? 1,
+    vertexColors: !!src.vertexColors,
+    flatShading: !!src.flatShading
+  });
+  m.name = src.name || '';
+  return m;
+}
   export function paint(root, color) {
     root.traverse(o => {
       if (!o.isMesh) return;
@@ -25,14 +53,14 @@
         const key = body ? 'body' : glass ? 'glass' : 'chrome';
         if (!o.userData.physicalMaterials) o.userData.physicalMaterials = {};
         if (!o.userData.physicalMaterials[key]) {
-          const m = new T.MeshPhysicalMaterial(); m.copy(src);
+          const m = physicalMaterial(src);
           if (body) Object.assign(m, { metalness: 0.2, roughness: 0.19, clearcoat: 0.98, clearcoatRoughness: 0.045, envMapIntensity: 1.65 });
           if (glass) Object.assign(m, { metalness: 0.025, roughness: 0.11, clearcoat: 0.92, clearcoatRoughness: 0.025, transmission: 0.08, thickness: 0.06, transparent: true, opacity: Math.min(src.opacity ?? 1, 0.82), envMapIntensity: 1.5 });
           if (chrome) Object.assign(m, { metalness: 0.88, roughness: 0.14, clearcoat: 0.34, clearcoatRoughness: 0.055, envMapIntensity: 2.0 });
           o.userData.physicalMaterials[key] = m;
         }
         const m = o.userData.physicalMaterials[key];
-        if (body) { m.color.set(color); m.needsUpdate = true; }
+        if (body && Number.isFinite(color)) { m.color.setHex(color); m.needsUpdate = true; }
         return m;
       };
       if (Array.isArray(o.material)) o.material = o.material.map(tune);
