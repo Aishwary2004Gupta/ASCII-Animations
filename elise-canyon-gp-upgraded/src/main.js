@@ -4,9 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildTrack, addRacingLine, pts, tan, N, zones, length } from './track.js';
-import { s, step, reset } from './physics.js';
-import { grade, paint, paints, rivals, skies, rain } from './effects.js';
+import { buildTrack, addRacingLine, pts, tan, N, zones, mapId, mapName, mapOptions } from './track.js';
+import { s, step, reset, setVehicle, vehicleOptions } from './physics.js';
+import { grade, paint, paints, skies, rain } from './effects.js';
 import { addNature } from './nature.js';
 import { loadCar } from './car.js';
 import * as audio from './audio.js';
@@ -54,7 +54,9 @@ scene.add(sun, sun.target);
 
 const track = buildTrack(scene);
 const racingLine = addRacingLine(scene);
+racingLine.visible = false;
 const nature = addNature(scene);
+$('mapTitle').textContent = mapName;
 const maxMarks = 900, markDummy = new T.Object3D();
 const skidMarks = new T.InstancedMesh(
   new T.PlaneGeometry(0.2, 0.86).rotateX(-Math.PI / 2),
@@ -86,8 +88,12 @@ const orbit = new OrbitControls(camera, renderer.domElement); orbit.enabled = fa
 
 let view = 0, paused = false, headlights = true, countdown = 5.5, lap = 0, time = 0, lastLap = 0;
 let quarter = 0, previousIndex = N - 8, currentLine = [], best = null, sectorStart = 0;
-let sectorDeltas = [null, null, null], weatherIndex = 0, colorIndex = 0;
-try { best = JSON.parse(localStorage.getItem('eliseCanyonGP2026')); } catch {}
+let sectorDeltas = [null, null, null], weatherIndex = 0;
+let car, headLights = [], eye = new T.Vector3(0, 1.5, -0.5), carKit = null;
+let carIndex = 0;
+try { carIndex = Math.max(0, vehicleOptions.findIndex(v => v.id === localStorage.getItem('eliseCar'))); } catch {}
+let bestKey = 'eliseCanyonGP2026-' + mapId + '-' + vehicleOptions[carIndex].id;
+try { best = JSON.parse(localStorage.getItem(bestKey)); } catch {}
 const sectorIds = ['s1', 's2', 's3'];
 const setSplit = (i, value) => {
   sectorDeltas[i] = value;
@@ -100,7 +106,7 @@ function resetRace() {
   reset(); countdown = 5.5; lap = 0; time = 0; lastLap = 0; quarter = 0;
   previousIndex = N - 8; currentLine = []; sectorStart = 0; sectorDeltas = [null, null, null];
   sectorIds.forEach((_, i) => setSplit(i, null));
-  $('lap').querySelector('.kicker').textContent = 'Lap 01 · Canyon GP';
+  $('lap').querySelector('.kicker').textContent = 'Lap 01 · ' + mapName;
 }
 function weather() {
   const w = skies[weatherIndex];
@@ -118,17 +124,42 @@ function weather() {
   nature.tint(w); $('wx').textContent = w.name;
 }
 const rainFx = rain(scene);
-let car, rivalsFx, headLights = [], eye = new T.Vector3(0, 1.5, -0.5);
 weatherIndex = 0;
 resetRace();
+function updateCarChoice() {
+  const profile = vehicleOptions[carIndex];
+  setVehicle(profile.id);
+  if (!car) return;
+  if (carKit) { car.root.remove(carKit); carKit = null; }
+  const paintColors = [paints[0], 0x243540, 0xd6d4ce];
+  paint(car.root, paintColors[carIndex]);
+  if (carIndex > 0) {
+    carKit = new T.Group();
+    const carbon = new T.MeshPhysicalMaterial({ color: 0x15191c, metalness: 0.72, roughness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.08 });
+    const span = carIndex === 1 ? 1.42 : 1.72, rearZ = -1.35, wingY = carIndex === 1 ? 1.0 : 1.13;
+    const blade = new T.Mesh(new T.BoxGeometry(span, 0.09, 0.34), carbon); blade.position.set(0, wingY, rearZ); carKit.add(blade);
+    for (const x of [-span * 0.3, span * 0.3]) { const strut = new T.Mesh(new T.BoxGeometry(0.075, 0.42, 0.1), carbon); strut.position.set(x, wingY - 0.24, rearZ); carKit.add(strut); }
+    if (carIndex === 2) { const splitter = new T.Mesh(new T.BoxGeometry(1.75, 0.08, 0.36), carbon); splitter.position.set(0, 0.18, 1.55); carKit.add(splitter); }
+    car.root.add(carKit);
+  }
+  $('carName').textContent = profile.name;
+  bestKey = 'eliseCanyonGP2026-' + mapId + '-' + profile.id;
+  try { best = JSON.parse(localStorage.getItem(bestKey)); } catch { best = null; }
+  resetRace();
+}
 bind(action => {
   audio.start();
   if (action === 'c') view = (view + 1) % 6;
   if (action === 'g') { racingLine.visible = !racingLine.visible; $('lineButton').textContent = racingLine.visible ? 'LINE G' : 'LINE OFF'; }
+  if (action === 'n') {
+    const next = mapOptions[(mapOptions.findIndex(m => m.id === mapId) + 1) % mapOptions.length];
+    try { localStorage.setItem('eliseMap', next.id); } catch {}
+    location.search = '?map=' + encodeURIComponent(next.id);
+  }
+  if (action === 'v') { carIndex = (carIndex + 1) % vehicleOptions.length; try { localStorage.setItem('eliseCar', vehicleOptions[carIndex].id); } catch {} updateCarChoice(); }
   if (action === 't' && car) { weatherIndex = (weatherIndex + 1) % skies.length; weather(); }
-  if (action === 'k' && car) paint(car.root, paints[colorIndex = (colorIndex + 1) % paints.length]);
   if (action === 'm') audio.mute();
-  if (action === 'r') { resetRace(); rivalsFx?.reset(); }
+  if (action === 'r') resetRace();
   if (action === 'l' && car) { headlights = !headlights; weather(); }
   if (action === 'p') {
     paused = !paused; orbit.enabled = paused; audio.pause(paused);
@@ -136,12 +167,13 @@ bind(action => {
   }
 });
 $('tools').querySelector('[data-a="g"]').id = 'lineButton';
+$('lineButton').textContent = 'LINE OFF';
 addEventListener('pointerdown', audio.start);
 addEventListener('keydown', audio.start);
 try {
   car = await loadCar(progress => $('big').textContent = 'Loading ' + Math.floor(progress * 100) + '%');
 } catch (error) { $('big').textContent = 'The car failed to load'; throw error; }
-rivalsFx = rivals(scene, car); rivalsFx.reset(); paint(car.root, paints[0]); scene.add(car.root);
+scene.add(car.root); updateCarChoice();
 const pivotMesh = car.root.getObjectByName('LOTUS-def3Layer12');
 if (pivotMesh) {
   car.root.updateMatrixWorld(true);
@@ -152,11 +184,10 @@ for (const x of [-0.55, 0.55]) {
   light.position.set(x, 0.65, 1.8); light.target.position.set(x, 0, 20); car.root.add(light, light.target); headLights.push(light);
 }
 weather();
-[car.root, ...rivalsFx.list.map(r => r.m)].forEach(nature.ground);
+nature.ground(car.root);
 
 const clock = new T.Clock(), wanted = new T.Vector3(), look = new T.Vector3();
 camera.position.set(s.x, s.y + 4, s.z - 9);
-const signedDelta = v => (v > 0 ? '+' : '') + v.toFixed(2);
 function bestAt(i) {
   if (!best?.line?.length) return null;
   if (best.line[i] != null) return best.line[i];
@@ -224,9 +255,7 @@ renderer.setAnimationLoop(() => {
     }
     previousIndex = s.i;
 
-    car.update(s, dt); rivalsFx.update(dt, go, s);
-    const playerProgress = lap ? lap * N + s.i : s.i - N;
-    $('pos').textContent = 1 + rivalsFx.list.filter(r => r.prog > playerProgress).length;
+    car.update(s, dt);
     const braking = keys.b && s.v > 0;
     const darkRun = skies[weatherIndex].night || skies[weatherIndex].name === 'Rain';
     car.lamps.head.forEach(m => m.emissiveIntensity = headlights ? (darkRun ? 250 : 3) : 0);
@@ -288,11 +317,11 @@ renderer.setAnimationLoop(() => {
     $('tach').style.stroke = s.rpm > 7600 && clock.elapsedTime % 0.12 < 0.06 ? '#f22' : '#f3f5f4';
     const shiftLeds = $('shift').children, rpmFill = Math.floor(s.rpm / 9000 * shiftLeds.length);
     for (let i = 0; i < shiftLeds.length; i++) { shiftLeds[i].classList.toggle('on', i < rpmFill && i < 6); shiftLeds[i].classList.toggle('red', i >= 6 && i < rpmFill); }
-    $('lap').querySelector('.kicker').textContent = 'Lap ' + String(lap || 1).padStart(2, '0') + ' · Canyon GP';
+    $('lap').querySelector('.kicker').textContent = 'Lap ' + String(lap || 1).padStart(2, '0') + ' · ' + mapName;
     $('lap').querySelector('.time').textContent = fmt(lap ? time : 0);
     $('last').textContent = fmt(lastLap); $('best').textContent = fmt(best?.t);
     $('boost').style.width = s.boost * 100 + '%';
-    minimap(pts, s, rivalsFx.list); updateAdvice();
+    minimap(pts, s); updateAdvice();
   } else {
     $('big').textContent = 'PAUSED'; orbit.update();
   }
