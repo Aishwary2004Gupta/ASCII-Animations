@@ -1,24 +1,31 @@
 import * as T from 'three';
 
-export const HALF = 8;
 export const N = 960;
 const R = Math.random;
 const V = (x, y, z) => new T.Vector3(x, y, z);
-
-// A closed, flowing canyon GP course: long uphill pit straight, two heavy hairpins,
-// high speed sweeps, an S section and a tight final chicane.
-const route = [
-  [0, 0, -148], [0, 4, -108], [0, 8, -58], [0, 11, -5], [0, 14, 48], [0, 16, 98], [0, 15, 133],
-  [10, 13, 160], [31, 11, 176], [53, 9, 171], [70, 6, 151], [74, 3, 127], [63, 1, 108], [43, 0, 101], [25, 2, 111], [17, 4, 131],
-  [20, 7, 79], [34, 9, 54], [58, 11, 40], [86, 12, 29], [111, 11, 10], [128, 8, -15], [135, 5, -42],
-  [136, 2, -65], [125, 0, -83], [104, -1, -91], [84, 1, -84], [74, 4, -67], [78, 7, -48], [96, 9, -37], [117, 8, -42], [128, 5, -59],
-  [119, 3, -34], [101, 1, -15], [78, 0, -13], [56, 1, -25], [37, 3, -42], [19, 5, -38], [7, 7, -20], [8, 9, 2], [20, 10, 18], [36, 10, 21],
-  [47, 8, 9], [43, 6, -7], [29, 4, -12], [16, 3, -2], [8, 3, 17], [-8, 4, 27],
-  [-32, 6, 26], [-55, 8, 17], [-72, 9, -2], [-82, 8, -28], [-87, 5, -49], [-104, 2, -63], [-128, 0, -60], [-145, -1, -42], [-149, 0, -18],
-  [-139, 2, 3], [-119, 4, 14], [-97, 6, 8], [-76, 6, -10], [-56, 5, -36], [-43, 4, -66], [-41, 2, -96], [-29, 1, -125], [-12, 0, -150], [10, 0, -170], [0, 0, -180]
-].map(([x, y, z]) => V(x, y, z));
-
-const curve = new T.CatmullRomCurve3(route, true, 'centripetal', 0.45);
+const alpine = [
+  [-160,0,-110],[-105,1,-110],[-45,2,-110],[20,4,-110],[85,5,-110],[140,6,-110],[168,8,-98],[183,10,-75],[180,12,-51],[164,14,-32],[139,16,-23],[113,17,-29],[88,18,-16],[67,19,10],[53,20,38],[32,20,62],[5,19,75],[-22,17,74],[-47,15,60],[-64,14,37],[-80,14,14],[-105,13,7],[-130,11,-6],[-151,9,-25],[-169,7,-48],[-181,4,-72],[-198,2,-92],[-208,1,-105],[-184,0,-110]
+];
+const gp = [
+  [-170,0,-120],[-110,1,-120],[-45,2,-120],[20,4,-120],[85,5,-120],[145,6,-120],[170,8,-108],[188,10,-85],[190,12,-57],[176,14,-32],[151,15,-19],[123,16,-18],[99,17,-7],[79,18,13],[62,19,39],[40,19,61],[12,18,72],[-18,16,70],[-42,14,56],[-60,12,33],[-76,10,7],[-94,8,-17],[-117,7,-35],[-143,8,-38],[-166,10,-24],[-176,12,-3],[-171,13,20],[-153,14,39],[-128,15,45],[-103,14,37],[-86,12,16],[-79,10,-9],[-92,8,-33],[-116,6,-55],[-144,4,-74],[-171,2,-91],[-188,1,-108],[-186,0,-119],[-174,0,-120]
+];
+const rally = [
+  [0,0,-170],[0,2,-118],[0,4,-62],[0,7,-6],[0,9,48],[4,11,92],[20,13,122],[45,14,135],[69,12,122],[80,10,98],[72,8,72],[51,7,53],[26,8,49],[4,10,61],[-20,12,77],[-47,13,78],[-69,12,63],[-81,10,40],[-84,8,16],[-99,6,-4],[-123,5,-16],[-146,6,-4],[-158,8,20],[-150,10,43],[-130,11,54],[-110,9,43],[-105,7,20],[-118,4,-2],[-133,2,-26],[-132,0,-51],[-115,-1,-75],[-87,0,-91],[-59,1,-90],[-37,2,-102],[-22,2,-126],[-7,1,-151],[12,0,-174],[20,0,-193],[8,0,-205],[-5,0,-201]
+];
+const mapDefs = [
+  { id: 'alpine', name: 'Alpine Pass', mode: 'road', points: alpine, zones: [[178,-74,'T1 HAIRPIN'],[-102,43,'RIDGE SWEEP'],[-169,-48,'T3 LEFT'],[-200,-95,'SOUTH BEND']] },
+  { id: 'gp', name: 'Canyon GP', mode: 'gp', points: gp, zones: [[188,-61,'T1 HAIRPIN'],[48,49,'T2 CHICANE'],[-157,10,'T3 HAIRPIN'],[-187,-102,'FINAL TURN']] },
+  { id: 'rally', name: 'Pine Ridge Rally', mode: 'rally', points: rally, zones: [[80,98,'T1 HAIRPIN'],[-84,16,'T2 LEFT'],[-158,20,'T3 HAIRPIN'],[-132,-51,'FOREST BEND']] }
+];
+const requestedMap = (() => { try { return new URLSearchParams(location.search).get('map') || localStorage.getItem('eliseMap') || 'alpine'; } catch { return 'alpine'; } })();
+const selectedMap = mapDefs.find(m => m.id === requestedMap) || mapDefs[0];
+export const mapId = selectedMap.id;
+export const mapName = selectedMap.name;
+export const mapMode = selectedMap.mode;
+export const mapOptions = mapDefs.map(({ id, name }) => ({ id, name }));
+export const HALF = mapMode === 'rally' ? 4.6 : mapMode === 'road' ? 5.4 : 7.8;
+const route = selectedMap.points.map(([x, y, z]) => V(x, y, z));
+const curve = new T.CatmullRomCurve3(route, true, 'centripetal', 0.42);
 export const pts = curve.getSpacedPoints(N).slice(0, N);
 export const tan = pts.map((_, i) => curve.getTangentAt(i / N).normalize());
 export const length = curve.getLength();
@@ -132,12 +139,7 @@ function closest(x, z) {
   for (let i = 0; i < N; i++) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
   return bi;
 }
-export const zones = [
-  { i: closest(0, 135), name: 'T1 HAIRPIN' },
-  { i: closest(135, -42), name: 'T2 HAIRPIN' },
-  { i: closest(-149, -18), name: 'T3 HAIRPIN' },
-  { i: closest(8, -20), name: 'FINAL CHICANE' }
-];
+export const zones = selectedMap.zones.map(([x, z, name]) => ({ i: closest(x, z), name }));
 export const nearest = p => {
   let best = 0, dist = Infinity;
   for (let i = 0; i < N; i++) { const q = pts[i], d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < dist) { dist = d; best = i; } }
@@ -207,7 +209,8 @@ function addPits(scene, straightEnd) {
   const concrete = material({ color: 0xb8b6ad, roughness: 0.88 });
   const roof = material({ color: 0x333b43, metalness: 0.35, roughness: 0.58 });
   for (let bay = 0; bay < 9; bay++) {
-    const z = -92 + bay * 22, g = new T.Group(); g.position.set(-31.5, 0, z); g.rotation.y = 0;
+    const i = Math.max(0, Math.round(straightEnd * (bay + 0.55) / 9.5)), g = new T.Group();
+    g.position.copy(worldAt(i, -31.5, 0, 0)); g.rotation.y = headingAt(i);
     const block = new T.Mesh(new T.BoxGeometry(13, 5.2, 19), concrete); block.position.y = 2.6; g.add(block);
     const opening = new T.Mesh(new T.BoxGeometry(0.12, 3.1, 13.5), glass); opening.position.set(6.57, 2.0, 0); g.add(opening);
     const cap = new T.Mesh(new T.BoxGeometry(14, 0.65, 20), roof); cap.position.set(0, 5.5, 0); g.add(cap);
@@ -249,11 +252,24 @@ export function buildTrack(scene) {
   const ridge = new T.Mesh(hills, material({ vertexColors: true, roughness: 1, side: T.DoubleSide }));
   ridge.receiveShadow = true; scene.add(ridge);
 
-  scene.add(ribbon(-HALF, HALF, 0.02, 0.02, asphaltMat));
-  scene.add(ribbon(-HALF - 0.5, -HALF + 0.01, 0.04, 0.04, whiteMat));
-  scene.add(ribbon(HALF - 0.01, HALF + 0.5, 0.04, 0.04, whiteMat));
-  scene.add(ribbon(-13.8, -HALF - 0.55, 0.005, 0.005, runoffMat));
-  scene.add(ribbon(HALF + 0.55, 13.8, 0.005, 0.005, runoffMat));
+  const surface = mapMode === 'rally' ? gravelMat : asphaltMat;
+  scene.add(ribbon(-HALF, HALF, 0.02, 0.02, surface));
+  if (mapMode === 'road') {
+    scene.add(ribbon(-HALF, -HALF + 0.17, 0.05, 0.05, whiteMat));
+    scene.add(ribbon(HALF - 0.17, HALF, 0.05, 0.05, whiteMat));
+    scene.add(ribbon(-0.2, -0.08, 0.055, 0.055, yellowMat));
+    scene.add(ribbon(0.08, 0.2, 0.055, 0.055, yellowMat));
+    scene.add(ribbon(-11.5, -HALF - 0.4, 0.01, 0.01, gravelMat));
+    scene.add(ribbon(HALF + 0.4, 11.5, 0.01, 0.01, gravelMat));
+  } else if (mapMode === 'rally') {
+    scene.add(ribbon(-HALF, -HALF + 0.12, 0.05, 0.05, yellowMat));
+    scene.add(ribbon(HALF - 0.12, HALF, 0.05, 0.05, yellowMat));
+  } else {
+    scene.add(ribbon(-HALF - 0.5, -HALF + 0.01, 0.04, 0.04, whiteMat));
+    scene.add(ribbon(HALF - 0.01, HALF + 0.5, 0.04, 0.04, whiteMat));
+    scene.add(ribbon(-13.8, -HALF - 0.55, 0.005, 0.005, runoffMat));
+    scene.add(ribbon(HALF + 0.55, 13.8, 0.005, 0.005, runoffMat));
+  }
   scene.add(ribbon(-3.15, -1.45, 0.055, 0.055, blackRubber));
   scene.add(ribbon(1.2, 3.0, 0.055, 0.055, blackRubber));
 
@@ -266,63 +282,69 @@ export function buildTrack(scene) {
   const marks = instance(scene, new T.BoxGeometry(1, 0.006, 1), new T.MeshBasicMaterial({ color: 0x191a1b, transparent: true, opacity: 0.55, depthWrite: false }), streaks);
   marks.castShadow = false;
 
-  const curbRed = [], curbWhite = [], stripes = [], gravelRanges = [];
-  for (const z of zones) {
-    const turnInside = curvature(z.i) < 0 ? 1 : -1;
-    gravelRanges.push([wrap(z.i - 48), wrap(z.i + 56), -turnInside]);
-    for (let n = 0; n < 32; n++) {
-      const i = wrap(z.i - 62 + n * 4);
-      const c = curvature(i), inside = c < 0 ? 1 : -1;
-      const entry = { p: worldAt(i, inside * (HALF + 0.35), 0, 0.12), a: headingAt(i), s: V(1, 1, 1) };
-      (Math.floor((i + z.i) / 4) % 2 ? curbRed : curbWhite).push(entry);
-      const outer = -inside;
-      for (let j = 0; j < 2; j++) stripes.push({ p: worldAt(i, outer * (HALF + 2.2 + j * 1.5), 0, 0.10), a: headingAt(i), s: V(1, 1, 1), c: j ? 0xeff1ee : 0x4b9d80 });
+  if (mapMode === 'gp') {
+    const curbRed = [], curbWhite = [], stripes = [], gravelRanges = [];
+    for (const z of zones) {
+      const turnInside = curvature(z.i) < 0 ? 1 : -1;
+      gravelRanges.push([wrap(z.i - 48), wrap(z.i + 56), -turnInside]);
+      for (let n = 0; n < 32; n++) {
+        const i = wrap(z.i - 62 + n * 4), c = curvature(i), inside = c < 0 ? 1 : -1;
+        const entry = { p: worldAt(i, inside * (HALF + 0.35), 0, 0.12), a: headingAt(i), s: V(1, 1, 1) };
+        (Math.floor((i + z.i) / 4) % 2 ? curbRed : curbWhite).push(entry);
+        const outer = -inside;
+        for (let j = 0; j < 2; j++) stripes.push({ p: worldAt(i, outer * (HALF + 2.2 + j * 1.5), 0, 0.10), a: headingAt(i), s: V(1, 1, 1), c: j ? 0xeff1ee : 0x4b9d80 });
+      }
     }
-  }
-  instance(scene, new T.BoxGeometry(0.98, 0.25, 2.8), redMat, curbRed);
-  instance(scene, new T.BoxGeometry(0.98, 0.25, 2.8), whiteMat, curbWhite);
-  instance(scene, new T.BoxGeometry(0.72, 0.055, 2.8), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), stripes, true);
-  const tecpro = [], tires = [];
-  for (const z of zones) {
-    const outside = curvature(z.i) < 0 ? -1 : 1;
-    for (let n = 0; n < 42; n++) {
-      const i = wrap(z.i - 42 + n * 2);
-      tecpro.push({ p: worldAt(i, outside * (HALF + 4.45), 0, 0.42), a: headingAt(i), s: V(1.4, 0.8, 0.68), c: n % 3 === 0 ? 0xd63b31 : 0xd8d9d5 });
-      for (let row = 0; row < 2; row++) tires.push({ p: worldAt(i, outside * (HALF + 6.35), 0, 0.48 + row * 0.72), a: headingAt(i), s: V(1, 1, 1) });
+    instance(scene, new T.BoxGeometry(0.98, 0.25, 2.8), redMat, curbRed);
+    instance(scene, new T.BoxGeometry(0.98, 0.25, 2.8), whiteMat, curbWhite);
+    instance(scene, new T.BoxGeometry(0.72, 0.055, 2.8), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), stripes, true);
+    const tecpro = [], tires = [];
+    for (const z of zones) {
+      const outside = curvature(z.i) < 0 ? -1 : 1;
+      for (let n = 0; n < 42; n++) {
+        const i = wrap(z.i - 42 + n * 2);
+        tecpro.push({ p: worldAt(i, outside * (HALF + 4.45), 0, 0.42), a: headingAt(i), s: V(1.4, 0.8, 0.68), c: n % 3 === 0 ? 0xd63b31 : 0xd8d9d5 });
+        for (let row = 0; row < 2; row++) tires.push({ p: worldAt(i, outside * (HALF + 6.35), 0, 0.48 + row * 0.72), a: headingAt(i), s: V(1, 1, 1) });
+      }
     }
-  }
-  instance(scene, new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 }), tecpro, true);
-  instance(scene, new T.TorusGeometry(0.45, 0.18, 7, 12).rotateY(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x17191b, roughness: 0.95 }), tires);
-  for (const [start, end, sign] of gravelRanges) {
-    const a = sign < 0 ? -18 : 13.9, b = sign < 0 ? -13.9 : 18;
-    if (end > start) scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, start, end));
-    else {
-      scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, start, N));
-      scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, 0, end));
+    instance(scene, new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 }), tecpro, true);
+    instance(scene, new T.TorusGeometry(0.45, 0.18, 7, 12).rotateY(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x17191b, roughness: 0.95 }), tires);
+    for (const [start, end, sign] of gravelRanges) {
+      const a = sign < 0 ? -18 : 13.9, b = sign < 0 ? -13.9 : 18;
+      if (end > start) scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, start, end));
+      else { scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, start, N)); scene.add(ribbon(a, b, 0.01, 0.01, gravelMat, null, 0, end)); }
     }
   }
 
-  const check = new T.Mesh(new T.PlaneGeometry(HALF * 2, 1.7), material({ map: makeChecker(), roughness: 0.8 }));
-  check.rotation.x = -Math.PI / 2; check.rotation.y = headingAt(0); check.position.copy(worldAt(0, 0, 0, 0.08)); scene.add(check);
-  const grid = [];
-  for (let i = 22; i < 182; i += 20) for (const lane of [-3.7, 3.7]) {
-    const p = worldAt(i, lane, 0, 0.09); grid.push({ p, a: headingAt(i), s: V(1.6, 0.035, 4.4) });
+  let startLights = [];
+  if (mapMode === 'gp') {
+    const check = new T.Mesh(new T.PlaneGeometry(HALF * 2, 1.7), material({ map: makeChecker(), roughness: 0.8 }));
+    check.rotation.x = -Math.PI / 2; check.rotation.y = headingAt(0); check.position.copy(worldAt(0, 0, 0, 0.08)); scene.add(check);
+    const grid = [];
+    for (let i = 22; i < 182; i += 20) for (const lane of [-3.7, 3.7]) grid.push({ p: worldAt(i, lane, 0, 0.09), a: headingAt(i), s: V(1.6, 0.035, 4.4) });
+    instance(scene, new T.BoxGeometry(1, 1, 1), yellowMat, grid);
+    for (let i = 28; i < 170; i += 40) {
+      const sign = new T.Mesh(new T.PlaneGeometry(1.2, 0.52), material({ map: panelTexture(String(1 + Math.floor((i - 28) / 40)), '#243442') }));
+      sign.rotation.x = -Math.PI / 2; sign.rotation.y = headingAt(i); sign.position.copy(worldAt(i, 0, 0, 0.11)); scene.add(sign);
+    }
+    const straightEnd = closest(0, -120);
+    addPits(scene, straightEnd);
+    addStand(scene, closest(-85, -120), 28);
+    addStand(scene, closest(55, -120), 28);
+  } else {
+    const guardrails = [], supports = [];
+    const offset = mapMode === 'road' ? HALF + 3.1 : HALF + 2.2;
+    for (let i = 0; i < N; i += 3) for (const sideSign of [-1, 1]) {
+      guardrails.push({ p: worldAt(i, sideSign * offset, 0.82, 0), a: headingAt(i), s: V(0.2, 0.35, 2.6) });
+      if (i % 9 === 0) supports.push({ p: worldAt(i, sideSign * offset, 0.42, 0), a: headingAt(i), s: V(0.18, 0.84, 0.18) });
+    }
+    instance(scene, new T.BoxGeometry(1, 1, 1), steelMat, guardrails);
+    instance(scene, new T.BoxGeometry(1, 1, 1), steelMat, supports);
   }
-  instance(scene, new T.BoxGeometry(1, 1, 1), yellowMat, grid);
-  const gridNumbers = [];
-  for (let i = 28; i < 170; i += 40) {
-    const sign = new T.Mesh(new T.PlaneGeometry(1.2, 0.52), material({ map: panelTexture(String(1 + Math.floor((i - 28) / 40)), '#243442') }));
-    sign.rotation.x = -Math.PI / 2; sign.rotation.y = headingAt(i); sign.position.copy(worldAt(i, 0, 0, 0.11)); scene.add(sign);
-  }
-
-  const straightEnd = closest(0, 110);
-  addPits(scene, straightEnd);
-  addStand(scene, closest(0, 5), 27);
-  addStand(scene, closest(-120, 0), -27);
 
   // Armco, posts and catch fencing are instanced around the full course.
   const rails = [], posts = [], fence = [];
-  for (let i = 0; i < N; i += 4) {
+  if (mapMode === 'gp') for (let i = 0; i < N; i += 4) {
     for (const sign of [-1, 1]) {
       rails.push({ p: worldAt(i, sign * 15.2, 1.0, 0), a: headingAt(i), s: V(0.24, 0.32, 3.5) });
       if (i % 12 === 0) posts.push({ p: worldAt(i, sign * 15.2, 0.52, 0), a: headingAt(i), s: V(0.22, 1.05, 0.22) });
@@ -336,15 +358,18 @@ export function buildTrack(scene) {
   instance(scene, new T.BoxGeometry(1, 1, 1), steelMat, fence);
 
   // Distance boards: 150/100/50 m before the major braking points, plus DRS.
-  for (const zone of zones) {
-    for (const d of [150, 100, 50]) {
-      const idx = wrap(zone.i - Math.round(d / length * N));
-      addBoard(scene, idx, String(d) + 'm', -1);
+  if (mapMode === 'gp') {
+    for (const zone of zones) {
+      for (const d of [150, 100, 50]) {
+        const idx = wrap(zone.i - Math.round(d / length * N));
+        addBoard(scene, idx, String(d) + 'm', -1);
+      }
     }
+    addBoard(scene, wrap(zones[0].i + 90), 'DRS', 1);
   }
-  addBoard(scene, wrap(zones[0].i + 90), 'DRS', 1);
 
   // Start/finish gantry and five paired red start lights.
+  if (mapMode === 'gp') {
   const gantry = new T.Group(), frame = material({ color: 0x252d34, metalness: 0.65, roughness: 0.34 });
   for (const x of [-10.5, 10.5]) {
     const post = new T.Mesh(new T.BoxGeometry(0.52, 7.1, 0.52), frame); post.position.set(x, 3.55, 0); gantry.add(post);
@@ -352,7 +377,7 @@ export function buildTrack(scene) {
   const beam = new T.Mesh(new T.BoxGeometry(22, 0.8, 0.72), frame); beam.position.y = 7.1; gantry.add(beam);
   const banner = new T.Mesh(new T.BoxGeometry(13.5, 1.1, 0.18), material({ color: 0x1e252b }));
   banner.position.set(0, 6.1, 0.42); gantry.add(banner);
-  const startLights = [];
+  startLights = [];
   for (let i = 0; i < 5; i++) {
     const pod = new T.Mesh(new T.BoxGeometry(1.65, 0.85, 0.7), material({ color: 0x15191d, metalness: 0.45, roughness: 0.32 }));
     pod.position.set((i - 2) * 2.25, 7.15, 0.56); gantry.add(pod);
@@ -362,8 +387,9 @@ export function buildTrack(scene) {
     }
   }
   gantry.position.copy(pts[0]); gantry.position.y += 0.2; gantry.rotation.y = headingAt(0); scene.add(gantry);
+  }
 
-  return { startLights, straightEnd };
+  return { startLights };
 }
 
 export function hill(x, z) {
