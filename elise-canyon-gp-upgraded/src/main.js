@@ -91,9 +91,9 @@ let quarter = 0, previousIndex = N - 8, currentLine = [], best = null, sectorSta
 let sectorDeltas = [null, null, null], weatherIndex = 0;
 let car, headLights = [], eye = new T.Vector3(0, 1.5, -0.5), carKit = null;
 let carIndex = 0;
-try { carIndex = Math.max(0, vehicleOptions.findIndex(v => v.id === localStorage.getItem('eliseCar'))); } catch {}
+try { carIndex = Math.max(0, vehicleOptions.findIndex(v => v.id === localStorage.getItem('eliseCar'))); } catch { }
 let bestKey = 'eliseCanyonGP2026-' + mapId + '-' + vehicleOptions[carIndex].id;
-try { best = JSON.parse(localStorage.getItem(bestKey)); } catch {}
+try { best = JSON.parse(localStorage.getItem(bestKey)); } catch { }
 const sectorIds = ['s1', 's2', 's3'];
 const setSplit = (i, value) => {
   sectorDeltas[i] = value;
@@ -153,10 +153,10 @@ bind(action => {
   if (action === 'g') { racingLine.visible = !racingLine.visible; $('lineButton').textContent = racingLine.visible ? 'LINE G' : 'LINE OFF'; }
   if (action === 'n') {
     const next = mapOptions[(mapOptions.findIndex(m => m.id === mapId) + 1) % mapOptions.length];
-    try { localStorage.setItem('eliseMap', next.id); } catch {}
+    try { localStorage.setItem('eliseMap', next.id); } catch { }
     location.search = '?map=' + encodeURIComponent(next.id);
   }
-  if (action === 'v') { carIndex = (carIndex + 1) % vehicleOptions.length; try { localStorage.setItem('eliseCar', vehicleOptions[carIndex].id); } catch {} updateCarChoice(); }
+  if (action === 'v') { carIndex = (carIndex + 1) % vehicleOptions.length; try { localStorage.setItem('eliseCar', vehicleOptions[carIndex].id); } catch { } updateCarChoice(); }
   if (action === 't' && car) { weatherIndex = (weatherIndex + 1) % skies.length; weather(); }
   if (action === 'm') audio.mute();
   if (action === 'r') resetRace();
@@ -242,7 +242,7 @@ renderer.setAnimationLoop(() => {
         lastLap = time;
         if (!best || time < best.t) {
           best = { t: time, line: currentLine.slice() };
-          try { localStorage.setItem('eliseCanyonGP2026', JSON.stringify(best)); } catch {}
+          try { localStorage.setItem('eliseCanyonGP2026', JSON.stringify(best)); } catch { }
         }
         lap++; time = 0; currentLine = Array(N).fill(null); currentLine[0] = 0;
         sectorStart = 0; quarter = 0; sectorDeltas = [null, null, null]; sectorIds.forEach((_, i) => setSplit(i, null));
