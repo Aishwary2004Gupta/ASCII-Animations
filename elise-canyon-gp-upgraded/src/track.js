@@ -4,18 +4,18 @@ export const N = 960;
 const R = Math.random;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const alpine = [
-  [-160,0,-110],[-105,1,-110],[-45,2,-110],[20,4,-110],[85,5,-110],[140,6,-110],[168,8,-98],[183,10,-75],[180,12,-51],[164,14,-32],[139,16,-23],[113,17,-29],[88,18,-16],[67,19,10],[53,20,38],[32,20,62],[5,19,75],[-22,17,74],[-47,15,60],[-64,14,37],[-80,14,14],[-105,13,7],[-130,11,-6],[-151,9,-25],[-169,7,-48],[-181,4,-72],[-198,2,-92],[-208,1,-105],[-184,0,-110]
+  [-160, 0, -110], [-105, 1, -110], [-45, 2, -110], [20, 4, -110], [85, 5, -110], [140, 6, -110], [168, 8, -98], [183, 10, -75], [180, 12, -51], [164, 14, -32], [139, 16, -23], [113, 17, -29], [88, 18, -16], [67, 19, 10], [53, 20, 38], [32, 20, 62], [5, 19, 75], [-22, 17, 74], [-47, 15, 60], [-64, 14, 37], [-80, 14, 14], [-105, 13, 7], [-130, 11, -6], [-151, 9, -25], [-169, 7, -48], [-181, 4, -72], [-198, 2, -92], [-208, 1, -105], [-184, 0, -110]
 ];
 const gp = [
-  [-170,0,-120],[-110,1,-120],[-45,2,-120],[20,4,-120],[85,5,-120],[145,6,-120],[170,8,-108],[188,10,-85],[190,12,-57],[176,14,-32],[151,15,-19],[123,16,-18],[99,17,-7],[79,18,13],[62,19,39],[40,19,61],[12,18,72],[-18,16,70],[-42,14,56],[-60,12,33],[-76,10,7],[-94,8,-17],[-117,7,-35],[-143,8,-38],[-166,10,-24],[-176,12,-3],[-171,13,20],[-153,14,39],[-128,15,45],[-103,14,37],[-86,12,16],[-79,10,-9],[-92,8,-33],[-116,6,-55],[-144,4,-74],[-171,2,-91],[-188,1,-108],[-186,0,-119],[-174,0,-120]
+  [-170, 0, -120], [-110, 1, -120], [-45, 2, -120], [20, 4, -120], [85, 5, -120], [145, 6, -120], [170, 8, -108], [188, 10, -85], [190, 12, -57], [176, 14, -32], [151, 15, -19], [123, 16, -18], [99, 17, -7], [79, 18, 13], [62, 19, 39], [40, 19, 61], [12, 18, 72], [-18, 16, 70], [-42, 14, 56], [-60, 12, 33], [-76, 10, 7], [-94, 8, -17], [-117, 7, -35], [-143, 8, -38], [-166, 10, -24], [-176, 12, -3], [-171, 13, 20], [-153, 14, 39], [-128, 15, 45], [-103, 14, 37], [-86, 12, 16], [-79, 10, -9], [-92, 8, -33], [-116, 6, -55], [-144, 4, -74], [-171, 2, -91], [-188, 1, -108], [-186, 0, -119], [-174, 0, -120]
 ];
 const rally = [
-  [0,0,-170],[0,2,-118],[0,4,-62],[0,7,-6],[0,9,48],[4,11,92],[20,13,122],[45,14,135],[69,12,122],[80,10,98],[72,8,72],[51,7,53],[26,8,49],[4,10,61],[-20,12,77],[-47,13,78],[-69,12,63],[-81,10,40],[-84,8,16],[-99,6,-4],[-123,5,-16],[-146,6,-4],[-158,8,20],[-150,10,43],[-130,11,54],[-110,9,43],[-105,7,20],[-118,4,-2],[-133,2,-26],[-132,0,-51],[-115,-1,-75],[-87,0,-91],[-59,1,-90],[-37,2,-102],[-22,2,-126],[-7,1,-151],[12,0,-174],[20,0,-193],[8,0,-205],[-5,0,-201]
+  [0, 0, -170], [0, 2, -118], [0, 4, -62], [0, 7, -6], [0, 9, 48], [4, 11, 92], [20, 13, 122], [45, 14, 135], [69, 12, 122], [80, 10, 98], [72, 8, 72], [51, 7, 53], [26, 8, 49], [4, 10, 61], [-20, 12, 77], [-47, 13, 78], [-69, 12, 63], [-81, 10, 40], [-84, 8, 16], [-99, 6, -4], [-123, 5, -16], [-146, 6, -4], [-158, 8, 20], [-150, 10, 43], [-130, 11, 54], [-110, 9, 43], [-105, 7, 20], [-118, 4, -2], [-133, 2, -26], [-132, 0, -51], [-115, -1, -75], [-87, 0, -91], [-59, 1, -90], [-37, 2, -102], [-22, 2, -126], [-7, 1, -151], [12, 0, -174], [20, 0, -193], [8, 0, -205], [-5, 0, -201]
 ];
 const mapDefs = [
-  { id: 'alpine', name: 'Alpine Pass', mode: 'road', points: alpine, zones: [[178,-74,'T1 HAIRPIN'],[-102,43,'RIDGE SWEEP'],[-169,-48,'T3 LEFT'],[-200,-95,'SOUTH BEND']] },
-  { id: 'gp', name: 'Canyon GP', mode: 'gp', points: gp, zones: [[188,-61,'T1 HAIRPIN'],[48,49,'T2 CHICANE'],[-157,10,'T3 HAIRPIN'],[-187,-102,'FINAL TURN']] },
-  { id: 'rally', name: 'Pine Ridge Rally', mode: 'rally', points: rally, zones: [[80,98,'T1 HAIRPIN'],[-84,16,'T2 LEFT'],[-158,20,'T3 HAIRPIN'],[-132,-51,'FOREST BEND']] }
+  { id: 'alpine', name: 'Alpine Pass', mode: 'road', points: alpine, zones: [[178, -74, 'T1 HAIRPIN'], [-102, 43, 'RIDGE SWEEP'], [-169, -48, 'T3 LEFT'], [-200, -95, 'SOUTH BEND']] },
+  { id: 'gp', name: 'Canyon GP', mode: 'gp', points: gp, zones: [[188, -61, 'T1 HAIRPIN'], [48, 49, 'T2 CHICANE'], [-157, 10, 'T3 HAIRPIN'], [-187, -102, 'FINAL TURN']] },
+  { id: 'rally', name: 'Pine Ridge Rally', mode: 'rally', points: rally, zones: [[80, 98, 'T1 HAIRPIN'], [-84, 16, 'T2 LEFT'], [-158, 20, 'T3 HAIRPIN'], [-132, -51, 'FOREST BEND']] }
 ];
 const requestedMap = (() => { try { return new URLSearchParams(location.search).get('map') || localStorage.getItem('eliseMap') || 'alpine'; } catch { return 'alpine'; } })();
 const selectedMap = mapDefs.find(m => m.id === requestedMap) || mapDefs[0];
@@ -379,23 +379,23 @@ export function buildTrack(scene) {
 
   // Start/finish gantry and five paired red start lights.
   if (mapMode === 'gp') {
-  const gantry = new T.Group(), frame = material({ color: 0x252d34, metalness: 0.65, roughness: 0.34 });
-  for (const x of [-10.5, 10.5]) {
-    const post = new T.Mesh(new T.BoxGeometry(0.52, 7.1, 0.52), frame); post.position.set(x, 3.55, 0); gantry.add(post);
-  }
-  const beam = new T.Mesh(new T.BoxGeometry(22, 0.8, 0.72), frame); beam.position.y = 7.1; gantry.add(beam);
-  const banner = new T.Mesh(new T.BoxGeometry(13.5, 1.1, 0.18), material({ color: 0x1e252b }));
-  banner.position.set(0, 6.1, 0.42); gantry.add(banner);
-  startLights = [];
-  for (let i = 0; i < 5; i++) {
-    const pod = new T.Mesh(new T.BoxGeometry(1.65, 0.85, 0.7), material({ color: 0x15191d, metalness: 0.45, roughness: 0.32 }));
-    pod.position.set((i - 2) * 2.25, 7.15, 0.56); gantry.add(pod);
-    for (const yy of [-0.18, 0.18]) {
-      const m = new T.Mesh(new T.SphereGeometry(0.19, 12, 10), new T.MeshStandardMaterial({ color: 0x260307, emissive: 0x9f0012, emissiveIntensity: 0.02, roughness: 0.28 }));
-      m.position.set((i - 2) * 2.25, 7.15 + yy, 0.98); gantry.add(m); startLights.push(m.material);
+    const gantry = new T.Group(), frame = material({ color: 0x252d34, metalness: 0.65, roughness: 0.34 });
+    for (const x of [-10.5, 10.5]) {
+      const post = new T.Mesh(new T.BoxGeometry(0.52, 7.1, 0.52), frame); post.position.set(x, 3.55, 0); gantry.add(post);
     }
-  }
-  gantry.position.copy(pts[0]); gantry.position.y += 0.2; gantry.rotation.y = headingAt(0); scene.add(gantry);
+    const beam = new T.Mesh(new T.BoxGeometry(22, 0.8, 0.72), frame); beam.position.y = 7.1; gantry.add(beam);
+    const banner = new T.Mesh(new T.BoxGeometry(13.5, 1.1, 0.18), material({ color: 0x1e252b }));
+    banner.position.set(0, 6.1, 0.42); gantry.add(banner);
+    startLights = [];
+    for (let i = 0; i < 5; i++) {
+      const pod = new T.Mesh(new T.BoxGeometry(1.65, 0.85, 0.7), material({ color: 0x15191d, metalness: 0.45, roughness: 0.32 }));
+      pod.position.set((i - 2) * 2.25, 7.15, 0.56); gantry.add(pod);
+      for (const yy of [-0.18, 0.18]) {
+        const m = new T.Mesh(new T.SphereGeometry(0.19, 12, 10), new T.MeshStandardMaterial({ color: 0x260307, emissive: 0x9f0012, emissiveIntensity: 0.02, roughness: 0.28 }));
+        m.position.set((i - 2) * 2.25, 7.15 + yy, 0.98); gantry.add(m); startLights.push(m.material);
+      }
+    }
+    gantry.position.copy(pts[0]); gantry.position.y += 0.2; gantry.rotation.y = headingAt(0); scene.add(gantry);
   }
 
   return { startLights };
