@@ -1,68 +1,489 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Elise Canyon Drive</title>
-<link rel="icon" href="/favicon.ico" sizes="any">
-<style>
-:root{color-scheme:dark;--glass:rgba(10,17,23,.74);--line:rgba(255,255,255,.14);--muted:#a5b0b8;--red:#fa3c37;--gold:#f0b84a;--green:#75e3b0}
-*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#a9b6b7;color:#f5f7f8;font:13px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none}
-.g{position:fixed;background:var(--glass);backdrop-filter:blur(13px) saturate(1.22);border:1px solid var(--line);box-shadow:0 12px 36px #06101838;border-radius:10px}
-.kicker{font-size:9px;letter-spacing:.18em;font-weight:800;color:#98a5ad;text-transform:uppercase}
-#lap{left:18px;top:18px;width:206px;padding:14px 16px;font-variant-numeric:tabular-nums}
-#lap .time{font-size:30px;font-weight:750;letter-spacing:-.04em;line-height:1.15;margin:2px 0 9px}
-#lap .row{display:flex;justify-content:space-between;border-top:1px solid #fff1;padding-top:5px;margin-top:4px;color:#c5cdd2;font-size:11px}
-#splits{left:18px;top:170px;width:206px;padding:10px 13px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.split{border-right:1px solid #fff2;padding-right:5px}.split:last-child{border:0}.split b{display:block;font-variant-numeric:tabular-nums;font-size:12px;margin-top:2px;color:#eaf0f2}.split small{font-size:8px;letter-spacing:.13em;color:#8f9ba4}
-#rank{right:18px;top:18px;padding:11px 14px;width:142px;text-align:right}
-#wx{display:block;margin-top:4px;color:#aeb9c0;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
-#tools{left:50%;top:18px;transform:translateX(-50%);display:flex;gap:5px;padding:6px;white-space:nowrap}
-button{background:#ffffff13;color:#eef2f4;border:1px solid #ffffff12;border-radius:6px;padding:7px 9px;font:650 11px system-ui;cursor:pointer;transition:background .15s,border-color .15s}
-button:hover{background:#ffffff27;border-color:#ffffff32}
-#mapbox{left:18px;bottom:18px;width:204px;padding:10px}
-#map{display:block;width:180px;height:180px;margin-top:5px;border-radius:5px;background:radial-gradient(ellipse at 50% 50%,#26343b,#10191e)}
-#maplabel{display:flex;justify-content:space-between;align-items:center}
-#dash{right:18px;bottom:18px;width:224px;height:204px;padding:9px;display:flex;align-items:center;justify-content:center}
-#dash svg{width:190px;height:190px}
-#rpm{font-size:9px;fill:#adb8bd;letter-spacing:.16em}
-#shift{position:absolute;top:18px;display:flex;gap:4px}
-#shift i{display:block;width:14px;height:4px;background:#ffffff26;border-radius:2px}
-#shift i.on{background:#f4c44d;box-shadow:0 0 8px #f4c44d88}
-#shift i.red{background:#fb433c;box-shadow:0 0 8px #fb433c88}
-#bbar{position:absolute;bottom:12px;left:27px;right:27px;height:4px;background:#fff2;border-radius:3px}
-#boost{height:4px;width:100%;background:linear-gradient(90deg,#31a9f4,#76e7ff);border-radius:3px;transition:width .1s}
-#big{position:fixed;inset:26% 0 auto;text-align:center;font-size:62px;font-weight:850;letter-spacing:.01em;pointer-events:none;text-shadow:0 3px 18px #0009}
-#startlights{position:fixed;top:75px;left:50%;transform:translateX(-50%);display:flex;gap:9px;padding:10px 15px;border:1px solid #ffffff20;border-radius:24px;background:#10151abb;backdrop-filter:blur(10px)}
-#startlights i{height:14px;width:14px;border-radius:50%;background:#39181b;border:1px solid #9d3839;box-shadow:inset 0 1px 4px #000}
-#startlights i.on{background:#ff2d31;box-shadow:0 0 14px #ff2526,0 0 3px #fff inset}
-#startlights.out i{background:#1c2426;border-color:#596367;box-shadow:none}
-#advice{position:fixed;left:50%;bottom:250px;transform:translateX(-50%);padding:8px 14px;background:#111b20c9;border:1px solid #ffffff22;border-radius:20px;color:#f4d18a;font-weight:800;letter-spacing:.12em;font-size:10px;text-align:center;opacity:0;transition:opacity .12s}
-#advice.on{opacity:1}
-#cr{position:fixed;left:240px;right:240px;bottom:7px;text-align:center;color:#ffffffcf;font-size:10px;text-shadow:0 1px 4px #000a}
-a{color:#fff}
-#touch{display:none}
-@media(max-width:900px){#tools{top:auto;bottom:225px}#tools button{padding:6px;font-size:10px}#lap{width:170px}#splits{width:170px}#rank{width:112px}#cr{display:none}}
-@media(max-width:620px){#tools{left:50%;bottom:217px;max-width:calc(100vw - 20px);overflow:auto}#tools button{padding:6px 7px}#lap{left:9px;top:9px;width:146px;padding:10px}#splits{left:9px;top:132px;width:146px;padding:7px;gap:2px}#rank{right:9px;top:9px;width:98px;padding:9px}#mapbox{left:9px;bottom:9px;width:152px;padding:7px}#map{width:136px;height:136px}#dash{right:9px;bottom:9px;width:170px;height:158px}#dash svg{width:150px;height:150px}#startlights{top:72px;gap:5px;padding:8px 11px}#startlights i{width:11px;height:11px}#big{font-size:46px}#advice{bottom:177px}}
-</style>
-</head>
-<body>
-<div id="lap" class="g"><div class="kicker">Lap 01 · Canyon GP</div><div class="time">00:00.00</div><div class="row"><span>LAST</span><b id="last">--:--.--</b></div><div class="row"><span>BEST</span><b id="best">--:--.--</b></div></div>
-<div id="splits" class="g"><div class="split"><small>SECTOR 1</small><b id="s1">--</b></div><div class="split"><small>SECTOR 2</small><b id="s2">--</b></div><div class="split"><small>SECTOR 3</small><b id="s3">--</b></div></div>
-<div id="tools" class="g"><button data-a="c">VIEW C</button><button data-a="g">LINE G</button><button data-a="v">CAR V</button><button data-a="n">MAP N</button><button data-a="t">WEATHER T</button><button data-a="l">LIGHTS L</button><button data-a="r">RESET R</button><button data-a="p">PAUSE P</button><button data-a="m">AUDIO M</button></div>
-<div id="startlights"><i></i><i></i><i></i><i></i><i></i></div>
-<div id="rank" class="g"><div class="kicker">Selected car</div><b id="carName">Elise Sport</b><span id="wx">Golden Hour</span></div>
-<div id="mapbox" class="g"><div id="maplabel"><span class="kicker">Circuit map</span><span id="mapTitle" class="kicker">Alpine Pass</span></div><canvas id="map" width="180" height="180"></canvas></div>
-<div id="dash" class="g"><div id="shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 190 190" aria-label="Telemetry dashboard">
-<path d="M38 143A67 67 0 1 1 152 143" fill="none" stroke="#ffffff24" stroke-width="10" pathLength="100"/>
-<path d="M38 143A67 67 0 1 1 152 143" fill="none" stroke="#f2b74b" stroke-width="10" pathLength="100" stroke-dasharray="0 68 11 100"/>
-<path id="tach" d="M38 143A67 67 0 1 1 152 143" fill="none" stroke="#eef2f3" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
-<text id="spd" x="95" y="95" fill="#f7f8f8" font-size="44" font-weight="760" text-anchor="middle">0</text>
-<text id="rpm" x="95" y="113" text-anchor="middle">RPM ×1000</text>
-<text id="gear" x="95" y="151" fill="#f1bc4f" font-size="26" font-weight="850" text-anchor="middle">N</text>
-</svg><div id="bbar"><div id="boost"></div></div></div>
-<div id="advice"></div><div id="big">Loading 0%</div>
-<div id="cr">Drive WASD / arrows · Handbrake Space · Boost Shift · V car setup · N map · C camera · “<a href="https://sketchfab.com/3d-models/lotus-elise-75e9045ac1af4cdbb69318108c81edfd">LOTUS ÉLISE</a>” model by Stéphane Agullo, CC BY 4.0</div>
-<script>if(location.protocol==='file:'){const b=document.getElementById('big');b.style.font='600 22px system-ui';b.textContent='Run start.bat or npm run dev to launch this track.'}</script>
-<script type="module" src="/src/main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Elise Canyon Drive</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --glass: rgba(10, 17, 23, 0.74);
+        --line: rgba(255, 255, 255, 0.14);
+        --muted: #a5b0b8;
+        --red: #fa3c37;
+        --gold: #f0b84a;
+        --green: #75e3b0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #a9b6b7;
+        color: #f5f7f8;
+        font:
+          13px/1.45 Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        user-select: none;
+      }
+      .g {
+        position: fixed;
+        background: var(--glass);
+        backdrop-filter: blur(13px) saturate(1.22);
+        border: 1px solid var(--line);
+        box-shadow: 0 12px 36px #06101838;
+        border-radius: 10px;
+      }
+      .kicker {
+        font-size: 9px;
+        letter-spacing: 0.18em;
+        font-weight: 800;
+        color: #98a5ad;
+        text-transform: uppercase;
+      }
+      #lap {
+        left: 18px;
+        top: 18px;
+        width: 206px;
+        padding: 14px 16px;
+        font-variant-numeric: tabular-nums;
+      }
+      #lap .time {
+        font-size: 30px;
+        font-weight: 750;
+        letter-spacing: -0.04em;
+        line-height: 1.15;
+        margin: 2px 0 9px;
+      }
+      #lap .row {
+        display: flex;
+        justify-content: space-between;
+        border-top: 1px solid #fff1;
+        padding-top: 5px;
+        margin-top: 4px;
+        color: #c5cdd2;
+        font-size: 11px;
+      }
+      #splits {
+        left: 18px;
+        top: 170px;
+        width: 206px;
+        padding: 10px 13px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .split {
+        border-right: 1px solid #fff2;
+        padding-right: 5px;
+      }
+      .split:last-child {
+        border: 0;
+      }
+      .split b {
+        display: block;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        margin-top: 2px;
+        color: #eaf0f2;
+      }
+      .split small {
+        font-size: 8px;
+        letter-spacing: 0.13em;
+        color: #8f9ba4;
+      }
+      #rank {
+        right: 18px;
+        top: 18px;
+        padding: 11px 14px;
+        width: 142px;
+        text-align: right;
+      }
+      #wx {
+        display: block;
+        margin-top: 4px;
+        color: #aeb9c0;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      #tools {
+        left: 50%;
+        top: 18px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 5px;
+        padding: 6px;
+        white-space: nowrap;
+      }
+      button {
+        background: #ffffff13;
+        color: #eef2f4;
+        border: 1px solid #ffffff12;
+        border-radius: 6px;
+        padding: 7px 9px;
+        font: 650 11px system-ui;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          border-color 0.15s;
+      }
+      button:hover {
+        background: #ffffff27;
+        border-color: #ffffff32;
+      }
+      #mapbox {
+        left: 18px;
+        bottom: 18px;
+        width: 204px;
+        padding: 10px;
+      }
+      #map {
+        display: block;
+        width: 180px;
+        height: 180px;
+        margin-top: 5px;
+        border-radius: 5px;
+        background: radial-gradient(ellipse at 50% 50%, #26343b, #10191e);
+      }
+      #maplabel {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      #dash {
+        right: 18px;
+        bottom: 18px;
+        width: 224px;
+        height: 204px;
+        padding: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #dash svg {
+        width: 190px;
+        height: 190px;
+      }
+      #rpm {
+        font-size: 9px;
+        fill: #adb8bd;
+        letter-spacing: 0.16em;
+      }
+      #shift {
+        position: absolute;
+        top: 18px;
+        display: flex;
+        gap: 4px;
+      }
+      #shift i {
+        display: block;
+        width: 14px;
+        height: 4px;
+        background: #ffffff26;
+        border-radius: 2px;
+      }
+      #shift i.on {
+        background: #f4c44d;
+        box-shadow: 0 0 8px #f4c44d88;
+      }
+      #shift i.red {
+        background: #fb433c;
+        box-shadow: 0 0 8px #fb433c88;
+      }
+      #bbar {
+        position: absolute;
+        bottom: 12px;
+        left: 27px;
+        right: 27px;
+        height: 4px;
+        background: #fff2;
+        border-radius: 3px;
+      }
+      #boost {
+        height: 4px;
+        width: 100%;
+        background: linear-gradient(90deg, #31a9f4, #76e7ff);
+        border-radius: 3px;
+        transition: width 0.1s;
+      }
+      #big {
+        position: fixed;
+        inset: 26% 0 auto;
+        text-align: center;
+        font-size: 62px;
+        font-weight: 850;
+        letter-spacing: 0.01em;
+        pointer-events: none;
+        text-shadow: 0 3px 18px #0009;
+      }
+      #startlights {
+        position: fixed;
+        top: 75px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 9px;
+        padding: 10px 15px;
+        border: 1px solid #ffffff20;
+        border-radius: 24px;
+        background: #10151abb;
+        backdrop-filter: blur(10px);
+      }
+      #startlights i {
+        height: 14px;
+        width: 14px;
+        border-radius: 50%;
+        background: #39181b;
+        border: 1px solid #9d3839;
+        box-shadow: inset 0 1px 4px #000;
+      }
+      #startlights i.on {
+        background: #ff2d31;
+        box-shadow:
+          0 0 14px #ff2526,
+          0 0 3px #fff inset;
+      }
+      #startlights.out i {
+        background: #1c2426;
+        border-color: #596367;
+        box-shadow: none;
+      }
+      #advice {
+        position: fixed;
+        left: 50%;
+        bottom: 250px;
+        transform: translateX(-50%);
+        padding: 8px 14px;
+        background: #111b20c9;
+        border: 1px solid #ffffff22;
+        border-radius: 20px;
+        color: #f4d18a;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        font-size: 10px;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.12s;
+      }
+      #advice.on {
+        opacity: 1;
+      }
+      #cr {
+        position: fixed;
+        left: 240px;
+        right: 240px;
+        bottom: 7px;
+        text-align: center;
+        color: #ffffffcf;
+        font-size: 10px;
+        text-shadow: 0 1px 4px #000a;
+      }
+      a {
+        color: #fff;
+      }
+      #touch {
+        display: none;
+      }
+      @media (max-width: 900px) {
+        #tools {
+          top: auto;
+          bottom: 225px;
+        }
+        #tools button {
+          padding: 6px;
+          font-size: 10px;
+        }
+        #lap {
+          width: 170px;
+        }
+        #splits {
+          width: 170px;
+        }
+        #rank {
+          width: 112px;
+        }
+        #cr {
+          display: none;
+        }
+      }
+      @media (max-width: 620px) {
+        #tools {
+          left: 50%;
+          bottom: 217px;
+          max-width: calc(100vw - 20px);
+          overflow: auto;
+        }
+        #tools button {
+          padding: 6px 7px;
+        }
+        #lap {
+          left: 9px;
+          top: 9px;
+          width: 146px;
+          padding: 10px;
+        }
+        #splits {
+          left: 9px;
+          top: 132px;
+          width: 146px;
+          padding: 7px;
+          gap: 2px;
+        }
+        #rank {
+          right: 9px;
+          top: 9px;
+          width: 98px;
+          padding: 9px;
+        }
+        #mapbox {
+          left: 9px;
+          bottom: 9px;
+          width: 152px;
+          padding: 7px;
+        }
+        #map {
+          width: 136px;
+          height: 136px;
+        }
+        #dash {
+          right: 9px;
+          bottom: 9px;
+          width: 170px;
+          height: 158px;
+        }
+        #dash svg {
+          width: 150px;
+          height: 150px;
+        }
+        #startlights {
+          top: 72px;
+          gap: 5px;
+          padding: 8px 11px;
+        }
+        #startlights i {
+          width: 11px;
+          height: 11px;
+        }
+        #big {
+          font-size: 46px;
+        }
+        #advice {
+          bottom: 177px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="lap" class="g">
+      <div class="kicker">Lap 01 · Canyon GP</div>
+      <div class="time">00:00.00</div>
+      <div class="row"><span>LAST</span><b id="last">--:--.--</b></div>
+      <div class="row"><span>BEST</span><b id="best">--:--.--</b></div>
+    </div>
+    <div id="splits" class="g">
+      <div class="split"><small>SECTOR 1</small><b id="s1">--</b></div>
+      <div class="split"><small>SECTOR 2</small><b id="s2">--</b></div>
+      <div class="split"><small>SECTOR 3</small><b id="s3">--</b></div>
+    </div>
+    <div id="tools" class="g">
+      <button data-a="c">VIEW C</button><button data-a="g">LINE G</button
+      ><button data-a="v">CAR V</button><button data-a="n">MAP N</button
+      ><button data-a="t">WEATHER T</button><button data-a="l">LIGHTS L</button
+      ><button data-a="r">RESET R</button><button data-a="p">PAUSE P</button
+      ><button data-a="m">AUDIO M</button>
+    </div>
+    <div id="startlights"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="rank" class="g">
+      <div class="kicker">Selected car</div>
+      <b id="carName">Elise Sport</b><span id="wx">Golden Hour</span>
+    </div>
+    <div id="mapbox" class="g">
+      <div id="maplabel">
+        <span class="kicker">Circuit map</span
+        ><span id="mapTitle" class="kicker">Alpine Pass</span>
+      </div>
+      <canvas id="map" width="180" height="180"></canvas>
+    </div>
+    <div id="dash" class="g">
+      <div id="shift">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <svg viewBox="0 0 190 190" aria-label="Telemetry dashboard">
+        <path
+          d="M38 143A67 67 0 1 1 152 143"
+          fill="none"
+          stroke="#ffffff24"
+          stroke-width="10"
+          pathLength="100"
+        />
+        <path
+          d="M38 143A67 67 0 1 1 152 143"
+          fill="none"
+          stroke="#f2b74b"
+          stroke-width="10"
+          pathLength="100"
+          stroke-dasharray="0 68 11 100"
+        />
+        <path
+          id="tach"
+          d="M38 143A67 67 0 1 1 152 143"
+          fill="none"
+          stroke="#eef2f3"
+          stroke-width="6"
+          stroke-linecap="round"
+          pathLength="100"
+          stroke-dasharray="0 100"
+        />
+        <text
+          id="spd"
+          x="95"
+          y="95"
+          fill="#f7f8f8"
+          font-size="44"
+          font-weight="760"
+          text-anchor="middle"
+        >
+          0
+        </text>
+        <text id="rpm" x="95" y="113" text-anchor="middle">RPM ×1000</text>
+        <text
+          id="gear"
+          x="95"
+          y="151"
+          fill="#f1bc4f"
+          font-size="26"
+          font-weight="850"
+          text-anchor="middle"
+        >
+          N
+        </text>
+      </svg>
+      <div id="bbar"><div id="boost"></div></div>
+    </div>
+    <div id="advice"></div>
+    <div id="big">Loading 0%</div>
+    <div id="cr">
+      Drive WASD / arrows · Handbrake Space · Boost Shift · V car setup · N map
+      · C camera · “<a
+        href="https://sketchfab.com/3d-models/lotus-elise-75e9045ac1af4cdbb69318108c81edfd"
+        >LOTUS ÉLISE</a
+      >” model by Stéphane Agullo, CC BY 4.0
+    </div>
+    <script>
+      if (location.protocol === "file:") {
+        const b = document.getElementById("big");
+        b.style.font = "600 22px system-ui";
+        b.textContent = "Run start.bat or npm run dev to launch this track.";
+      }
+    </script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>
