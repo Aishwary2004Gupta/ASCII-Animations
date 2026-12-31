@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -72,6 +73,13 @@ sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3
 scene.add(sun, sun.target);
 const lavaBounce = new T.PointLight(0xff5524, 240, 260, 2); scene.add(lavaBounce);
 const caveBounce = new T.PointLight(0x35d7cb, 65, 90, 2); scene.add(caveBounce);
+const draco = new DRACOLoader();
+draco.setDecoderPath(new URL('../draco/', import.meta.url).href);
+draco.setDecoderConfig({ type: typeof WebAssembly === 'undefined' ? 'js' : 'wasm' });
+draco.setWorkerLimit(2);
+draco.preload();
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(draco);
 
 function ashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
@@ -296,7 +304,7 @@ function loadRocket() {
   return fetch(modelUrl, { cache: 'force-cache' }).then(response => {
     if (!response.ok) throw new Error(`GET ${modelUrl} returned ${response.status}`);
     return response.arrayBuffer();
-  }).then(buffer => new GLTFLoader().parseAsync(buffer, new URL('.', modelUrl).href)).then(gltf => {
+  }).then(buffer => gltfLoader.parseAsync(buffer, new URL('.', modelUrl).href)).then(gltf => {
     const model = gltf.scene; model.updateMatrixWorld(true);
     const bounds = new T.Box3().setFromObject(model), size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
     const scale = 14 / Math.max(size.x, size.z); model.scale.setScalar(scale); model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
