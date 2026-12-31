@@ -74,10 +74,10 @@ scene.add(sun, sun.target);
 const lavaBounce = new T.PointLight(0xff5524, 240, 260, 2); scene.add(lavaBounce);
 const caveBounce = new T.PointLight(0x35d7cb, 65, 90, 2); scene.add(caveBounce);
 const draco = new DRACOLoader();
-draco.setDecoderPath(new URL('../draco/', import.meta.url).href);
+const dracoPath = new URL('./draco/', document.baseURI).href;
+draco.setDecoderPath(dracoPath);
 draco.setDecoderConfig({ type: typeof WebAssembly === 'undefined' ? 'js' : 'wasm' });
 draco.setWorkerLimit(2);
-draco.preload();
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(draco);
 
@@ -301,7 +301,19 @@ const bestEl = $('bestRun'); bestEl.textContent = bestDistance ? `${Math.floor(b
 
 function loadRocket() {
   const modelUrl = new URL('../rocket-mobile.glb', import.meta.url).href;
-  return fetch(modelUrl, { cache: 'force-cache' }).then(response => {
+  const decoderFiles = ['draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'];
+  const decoderCheck = Promise.all(decoderFiles.map(async file => {
+    const url = new URL(file, dracoPath).href;
+    const response = await fetch(url, { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`Draco decoder GET ${url} returned ${response.status}`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (file.endsWith('.wasm')) {
+      if (bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) throw new Error(`Draco decoder URL served non-WASM content: ${url}`);
+    } else if (new TextDecoder().decode(bytes.subarray(0, 48)).trimStart().startsWith('<')) {
+      throw new Error(`Draco decoder URL served HTML instead of JavaScript: ${url}`);
+    }
+  }));
+  return decoderCheck.then(() => fetch(modelUrl, { cache: 'force-cache' })).then(response => {
     if (!response.ok) throw new Error(`GET ${modelUrl} returned ${response.status}`);
     return response.arrayBuffer();
   }).then(buffer => gltfLoader.parseAsync(buffer, new URL('.', modelUrl).href)).then(gltf => {
