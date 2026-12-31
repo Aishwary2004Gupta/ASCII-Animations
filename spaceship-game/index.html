@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#10191d">
-  <title>Volcano Descent</title>
+  <title>Ashline: Rocket Descent</title>
   <link rel="icon" href="./favicon.ico" sizes="any">
   <style>
     :root{color-scheme:dark;--glass:rgba(10,16,20,.7);--line:rgba(255,255,255,.16);--muted:#a8b0ae;--ember:#ff7442;--cyan:#8ce9df}
     *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#17242b;color:#f4f1e9;font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none}button{font:inherit;color:inherit;cursor:pointer}
-    canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none}
-    #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 12px #0009}
+    #sceneVideo{position:fixed;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0;background:#17242b;pointer-events:none}
+    canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none;z-index:1}
+    #hud{position:fixed;inset:0;z-index:3;pointer-events:none;text-shadow:0 2px 12px #0009}
     .glass{background:var(--glass);border:1px solid var(--line);box-shadow:0 12px 36px #0003;border-radius:12px;backdrop-filter:blur(12px) saturate(1.15)}
     .micro{font-size:9px;line-height:1.25;letter-spacing:.2em;text-transform:uppercase;font-weight:800;color:#b3bbb6}
     #distanceCard{position:absolute;top:20px;left:22px;padding:12px 15px;min-width:148px}
@@ -29,7 +30,7 @@
     #hint.on{opacity:1}
     #centerMessage{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(42px,7vw,86px);font-weight:850;letter-spacing:.06em;color:#fff4e9;text-transform:uppercase;text-align:center;opacity:0;transition:opacity .25s;text-shadow:0 3px 30px #000b;white-space:nowrap}
     #centerMessage.on{opacity:1}
-    #menu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:linear-gradient(90deg,#071116a8,#07111625 70%,#07111612);transition:opacity .45s,visibility .45s}
+    #menu{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:linear-gradient(90deg,#071116a8,#07111625 70%,#07111612);transition:opacity .45s,visibility .45s}
     #menu.hidden{opacity:0;visibility:hidden;pointer-events:none}
     #menuCard{width:min(620px,calc(100vw - 36px));padding:clamp(22px,4vw,42px);border:1px solid #ffffff26;border-radius:18px;background:linear-gradient(140deg,#111c21e8,#12191dcc);box-shadow:0 30px 100px #0007;backdrop-filter:blur(14px)}
     #eyebrow{font-size:10px;letter-spacing:.28em;color:#f39467;font-weight:850;text-transform:uppercase}
@@ -38,17 +39,22 @@
     #menuMeta{display:flex;gap:24px;margin:22px 0;color:#d3d2c7;font-size:11px;text-transform:uppercase;letter-spacing:.09em}
     #menuMeta b{display:block;margin-top:4px;font-size:17px;letter-spacing:0;color:#f6eee1;font-variant-numeric:tabular-nums}
     #startButton{padding:13px 22px;border:1px solid #ffb17c88;border-radius:8px;background:linear-gradient(120deg,#d9512d,#f28a49);box-shadow:0 6px 24px #ca512c55;font-size:12px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;transition:transform .15s,filter .15s}
+    #menuMeta{display:flex;gap:24px;margin:22px 0;color:#d3d2c7;font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+    #menuMeta b{display:block;margin-top:4px;font-size:17px;letter-spacing:0;color:#f6eee1;font-variant-numeric:tabular-nums}
+    #startButton{padding:13px 22px;border:1px solid #ffb17c88;border-radius:8px;background:linear-gradient(120deg,#d9512d,#f28a49);box-shadow:0 6px 24px #ca512c55;font-size:12px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;transition:transform .15s,filter .15s}
     #startButton:hover{transform:translateY(-2px);filter:brightness(1.1)}
     #controls{margin-top:18px;color:#9da6a4;font-size:10px;letter-spacing:.05em}
-    #credits{position:fixed;left:18px;bottom:9px;color:#ffffffb0;font-size:9px;text-shadow:0 1px 5px #000a;pointer-events:auto}
+    #loadError{display:none;margin-top:10px;max-width:470px;color:#ffb094;font-size:11px;overflow-wrap:anywhere}
+    #credits{position:fixed;left:18px;bottom:9px;z-index:4;color:#ffffffb0;font-size:9px;text-shadow:0 1px 5px #000a;pointer-events:auto}
     #credits a{color:#fff}
-    #touch{display:none;position:fixed;inset:auto 12px 18px;justify-content:space-between;align-items:end;pointer-events:none}
+    #touch{display:none;position:fixed;inset:auto 12px 18px;z-index:4;justify-content:space-between;align-items:end;pointer-events:none}
     .touchSide{display:flex;gap:8px;pointer-events:auto}.touchSide button{height:50px;min-width:54px;border:1px solid #ffffff35;border-radius:11px;background:#10191dbb;backdrop-filter:blur(8px);font-size:17px;font-weight:800;touch-action:none}.touchSide button.active{background:#eb7043cc}
     #touchJump{min-width:72px!important;font-size:10px!important;letter-spacing:.08em}
     @media(max-width:650px){#distanceCard{top:10px;left:10px;padding:9px 11px;min-width:124px}#speedCard{top:10px;right:10px;padding:9px 11px;min-width:98px}#distance,#speed{font-size:21px}#boostPanel{bottom:82px;width:min(300px,55vw)}#credits{display:none}#touch{display:flex}#menuCard{padding:24px}#menuMeta{gap:17px}#controls{max-width:280px}}
   </style>
 </head>
 <body>
+  <video id="sceneVideo" autoplay muted loop playsinline preload="auto" poster="./volcano-poster.jpg"><source src="./volcano-reference.mp4" type="video/mp4"></video>
   <div id="hud">
     <div id="progressTrack"><div id="progressFill"></div></div>
     <div id="distanceCard" class="glass"><div class="micro">Descent distance</div><div><span id="distance">0</span><span style="font-size:10px;color:#b3bbb6;letter-spacing:.14em"> M</span></div><div id="section">Crater rim</div></div>
@@ -58,12 +64,13 @@
   </div>
   <div id="menu">
     <div id="menuCard">
-      <div id="eyebrow">A volcanic downhill escape</div>
+      <div id="eyebrow">Ashline · a volcanic downhill escape</div>
       <h1>Volcano<br>Descent</h1>
       <div id="introCopy">Take the rocket mobile from the crater rim to the rescue ship. Carve across black ash, skim the lava fields, and make the final jump through the cloud.</div>
       <div id="menuMeta"><div>Best run<b id="bestRun">—</b></div><div>Route<b>3.6 KM</b></div><div>Vehicle<b>Rocket mobile</b></div></div>
       <button id="startButton">Start descent</button>
       <div id="controls">Steer A/D or ← → · Thrust W or ↑ · Brake S · Jump Space · Boost Shift · Restart R · Pause P</div>
+      <div id="loadError"></div>
     </div>
   </div>
   <div id="touch"><div class="touchSide"><button data-input="left">◀</button><button data-input="right">▶</button></div><div class="touchSide"><button data-input="brake">BRAKE</button><button data-input="jump" id="touchJump">JUMP</button><button data-input="thrust">▲</button><button data-input="boost">BOOST</button></div></div>

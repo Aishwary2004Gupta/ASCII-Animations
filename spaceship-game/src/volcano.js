@@ -28,7 +28,8 @@ const sections = [
 ];
 const sectionAt = distance => sections.find(([end]) => distance < end)?.[1] || 'Rescue ship';
 
-const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
+renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = T.SRGBColorSpace;
@@ -55,7 +56,7 @@ const sky = new T.Mesh(new T.SphereGeometry(2600, 40, 24), new T.ShaderMaterial(
     'c+=vec3(1.,.47,.23)*(pow(g,9.)*.48+pow(g,420.)*4.);gl_FragColor=vec4(c,1.);}'
   ].join('\n')
 }));
-scene.add(sky);
+sky.visible = false; scene.add(sky);
 const pmrem = new T.PMREMGenerator(renderer);
 const envScene = new T.Scene(); envScene.add(sky.clone());
 const envMap = pmrem.fromScene(envScene, 0, 0.1, 5200);
@@ -114,7 +115,8 @@ function makeSlope() {
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(positions, 3)); geo.setAttribute('color', new T.BufferAttribute(colors, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(new T.BufferAttribute(idx, 1)); geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, ashMat); mesh.receiveShadow = true; mesh.castShadow = false; scene.add(mesh);
 }
-makeSlope();
+const USE_REFERENCE_VIDEO = true;
+if (!USE_REFERENCE_VIDEO) makeSlope();
 
 const rockMat = new T.MeshStandardMaterial({ color: 0x343537, roughness: 0.88, flatShading: true, metalness: 0.05 });
 const darkRockMat = new T.MeshStandardMaterial({ color: 0x252a2d, roughness: 0.92, flatShading: true });
@@ -137,7 +139,7 @@ function addMountains() {
   }
   mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
 }
-addMountains();
+if (!USE_REFERENCE_VIDEO) addMountains();
 
 function lavaLake() {
   const z = craterCenterZ, x = craterCenterX, y = terrainY(x, z) + 1.2;
@@ -152,7 +154,7 @@ function lavaLake() {
   rim.castShadow = true; scene.add(rim);
   lavaBounce.position.set(x + 24, y + 16, z + 14);
 }
-lavaLake();
+if (!USE_REFERENCE_VIDEO) lavaLake();
 
 function addLavaRiver() {
   const crackMat = new T.MeshStandardMaterial({ color: 0xff7139, emissive: 0xff3d16, emissiveIntensity: 2.3, roughness: 0.38 });
@@ -176,7 +178,7 @@ function addLavaRiver() {
   }
   slabs.castShadow = true; slabs.receiveShadow = true; scene.add(slabs);
 }
-addLavaRiver();
+if (!USE_REFERENCE_VIDEO) addLavaRiver();
 
 function addMeteoriteSlope() {
   const geo = new T.DodecahedronGeometry(1, 0), n = 260, mesh = new T.InstancedMesh(geo, rockMat, n);
@@ -187,7 +189,7 @@ function addMeteoriteSlope() {
   }
   mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
 }
-addMeteoriteSlope();
+if (!USE_REFERENCE_VIDEO) addMeteoriteSlope();
 
 function deadForest() {
   const count = 168, trunkGeo = new T.CylinderGeometry(0.10, 0.28, 1, 6), branchGeo = new T.CylinderGeometry(0.025, 0.12, 1, 5);
@@ -205,7 +207,7 @@ function deadForest() {
   }
   trunks.castShadow = branches.castShadow = true; scene.add(trunks, branches);
 }
-deadForest();
+if (!USE_REFERENCE_VIDEO) deadForest();
 
 function lavaTube() {
   const ribMat = new T.MeshStandardMaterial({ color: 0x263434, emissive: 0x073c39, emissiveIntensity: 0.8, roughness: 0.65, metalness: 0.1, flatShading: true });
@@ -218,7 +220,7 @@ function lavaTube() {
   }
   caveBounce.position.set(routeX(2460), terrainY(routeX(2460), 2460) + 26, 2460);
 }
-lavaTube();
+if (!USE_REFERENCE_VIDEO) lavaTube();
 
 function addHouse(x, z, size, tint = 0x867c6a) {
   const root = new T.Group(); const y = terrainY(x, z); root.position.set(x, y, z); root.rotation.y = Math.sin(z * 0.07) * 0.12;
@@ -242,7 +244,7 @@ function village() {
   const tower = new T.Mesh(new T.BoxGeometry(11, 27, 11), new T.MeshStandardMaterial({ color: 0x4b4741, roughness: 0.94 })); tower.position.set(routeX(3265) + 155, terrainY(routeX(3265) + 155, 3265) + 13.5, 3265); tower.castShadow = true; scene.add(tower);
   const bell = new T.Mesh(new T.SphereGeometry(2.5, 12, 8), new T.MeshStandardMaterial({ color: 0xb69b68, metalness: 0.75, roughness: 0.24 })); bell.position.set(tower.position.x, tower.position.y + 12, 3265); scene.add(bell);
 }
-village();
+if (!USE_REFERENCE_VIDEO) village();
 
 function rescueShip() {
   const z = 3635, x = routeX(3580), y = -25;
@@ -258,10 +260,11 @@ function rescueShip() {
   scene.add(ship);
   const deckLight = new T.PointLight(0xbafaf0, 150, 100, 2); deckLight.position.set(x, y + 16, z - 14); scene.add(deckLight);
 }
-rescueShip();
+if (!USE_REFERENCE_VIDEO) rescueShip();
 
 const ocean = new T.Mesh(new T.PlaneGeometry(2800, 1600), new T.MeshStandardMaterial({ color: 0x193943, roughness: 0.28, metalness: 0.28, emissive: 0x06191f, emissiveIntensity: 0.22 }));
-ocean.rotation.x = -Math.PI / 2; ocean.position.set(0, -30, 3930); scene.add(ocean);
+ocean.rotation.x = -Math.PI / 2; ocean.position.set(0, -30, 3930);
+if (!USE_REFERENCE_VIDEO) scene.add(ocean);
 
 const puffCanvas = document.createElement('canvas'); puffCanvas.width = puffCanvas.height = 64;
 const pg = puffCanvas.getContext('2d'), radial = pg.createRadialGradient(32, 32, 3, 32, 32, 31);
@@ -270,6 +273,10 @@ const puffMap = new T.CanvasTexture(puffCanvas);
 const smoke = Array.from({ length: 38 }, (_, i) => {
   const sp = new T.Sprite(new T.SpriteMaterial({ map: puffMap, transparent: true, opacity: 0.34, depthWrite: false, fog: true }));
   sp.scale.set(28 + i % 6 * 5, 15 + i % 4 * 5, 1); scene.add(sp); return sp;
+});
+const riderShroud = Array.from({ length: 6 }, (_, i) => {
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: puffMap, transparent: true, opacity: 0.16, depthWrite: false, fog: true }));
+  sp.scale.set(10 + i % 3 * 2, 6 + i % 2 * 2, 1); scene.add(sp); return sp;
 });
 
 const state = { x: routeX(0), z: 0, y: terrainY(routeX(0), 0) + 2.1, vx: 0, vz: 12, vy: 0, grounded: true, boost: 1, boosting: false, distance: 0, crashed: false, launchTriggered: false, score: 0 };
@@ -285,12 +292,14 @@ try { bestDistance = Number(localStorage.getItem('volcanoDescentBest')) || 0; } 
 const bestEl = $('bestRun'); bestEl.textContent = bestDistance ? `${Math.floor(bestDistance)} m` : '—';
 
 function loadRocket() {
-  return new GLTFLoader().loadAsync('./rocket-mobile.glb', event => {
-    if (event.total) $('centerMessage').textContent = `LOADING ${Math.floor(event.loaded / event.total * 100)}%`;
-  }).then(gltf => {
+  const modelUrl = new URL('../rocket-mobile.glb', import.meta.url).href;
+  return fetch(modelUrl, { cache: 'force-cache' }).then(response => {
+    if (!response.ok) throw new Error(`GET ${modelUrl} returned ${response.status}`);
+    return response.arrayBuffer();
+  }).then(buffer => new GLTFLoader().parseAsync(buffer, new URL('.', modelUrl).href)).then(gltf => {
     const model = gltf.scene; model.updateMatrixWorld(true);
     const bounds = new T.Box3().setFromObject(model), size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
-    const scale = 12 / Math.max(size.x, size.z); model.scale.setScalar(scale); model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    const scale = 14 / Math.max(size.x, size.z); model.scale.setScalar(scale); model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     model.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
@@ -304,7 +313,7 @@ function loadRocket() {
       };
       o.material = Array.isArray(o.material) ? o.material.map(refine) : refine(o.material);
     });
-    vehicle.add(model); rocketLoaded = true; $('startButton').disabled = false; $('startButton').textContent = 'Start descent';
+    vehicle.add(model); rocketLoaded = true; $('startButton').disabled = false; $('startButton').textContent = 'Start descent'; $('loadError').style.display = 'none';
     resetRun();
   });
 }
@@ -351,8 +360,11 @@ function readInput() {
 }
 addEventListener('keydown', e => {
   if (mapKeys[e.code]) { keys[mapKeys[e.code]] = true; e.preventDefault(); }
-  if (!e.repeat && e.code === 'KeyR') { resetRun(); if (!running) startRun(); }
-  if (!e.repeat && e.code === 'KeyP' && running) { paused = !paused; $('centerMessage').textContent = paused ? 'Paused' : ''; $('centerMessage').classList.toggle('on', paused); }
+  if (!e.repeat && e.code === 'KeyR') startRun();
+  if (!e.repeat && e.code === 'KeyP' && running) {
+    paused = !paused; $('centerMessage').textContent = paused ? 'Paused' : ''; $('centerMessage').classList.toggle('on', paused);
+    if (paused) $('sceneVideo').pause(); else $('sceneVideo').play().catch(() => {});
+  }
   if (!e.repeat && e.code === 'KeyM') { audioMuted = !audioMuted; }
 });
 addEventListener('keyup', e => { if (mapKeys[e.code]) keys[mapKeys[e.code]] = false; });
@@ -367,6 +379,7 @@ document.querySelectorAll('[data-input]').forEach(button => {
 function startRun() {
   if (!rocketLoaded) return;
   resetRun(); running = true; countdown = 2.8; $('menu').classList.add('hidden'); initAudio();
+  const video = $('sceneVideo'); video.currentTime = 0; video.playbackRate = 1; video.play().catch(() => {});
 }
 $('startButton').addEventListener('click', startRun);
 addEventListener('pointerdown', () => { if (running) initAudio(); }, { passive: true });
@@ -428,6 +441,11 @@ function step(dt) {
     smoke[i].position.set(x, terrainY(x, z) + 9 + (i % 4) * 5, z);
     smoke[i].material.opacity = 0.15 + 0.19 * (0.5 + 0.5 * Math.sin(elapsed * 0.7 + i * 0.8));
   }
+  for (let i = 0; i < riderShroud.length; i++) {
+    const side = (i - (riderShroud.length - 1) * 0.5) * 2.2;
+    riderShroud[i].position.set(state.x + side + Math.sin(elapsed * 0.65 + i) * 0.6, state.y + 0.7 + (i % 3) * 0.65, state.z + 3.2 + (i % 2) * 1.8);
+    riderShroud[i].material.opacity = state.boosting ? 0.09 : 0.13 + 0.06 * Math.sin(elapsed * 1.2 + i);
+  }
   if (state.distance > bestDistance) {
     bestDistance = state.distance;
     try { localStorage.setItem('volcanoDescentBest', String(Math.floor(bestDistance))); } catch {}
@@ -438,6 +456,7 @@ function step(dt) {
 
 function finishRun() {
   running = false; paused = false; $('menu').classList.remove('hidden');
+  $('sceneVideo').pause();
   $('eyebrow').textContent = 'Rescue ship reached'; $('menuCard h1').innerHTML = 'Descent<br>complete';
   $('introCopy').textContent = `You crossed the volcanic island and covered ${Math.floor(state.distance)} metres. Best distance: ${Math.floor(bestDistance)} metres.`;
   $('startButton').textContent = 'Run again'; $('centerMessage').classList.remove('on');
@@ -455,6 +474,9 @@ function updateFrame(dt) {
     exhaustGlow.intensity = state.boosting ? 42 : 0;
     lavaBounce.intensity = 185 + Math.sin(elapsed * 2.8) * 18;
     caveBounce.intensity = state.distance > 2150 && state.distance < 2760 ? 68 : 0;
+    lavaBounce.position.set(state.x - 3, state.y + 3, state.z + 4);
+    caveBounce.position.set(state.x + 4, state.y + 2, state.z - 5);
+    $('sceneVideo').playbackRate = clamp(state.vz / 70, 0.5, 1.4);
     const speedRatio = Math.min(1, state.vz / 102);
     wanted.set(state.x - state.vx * 0.17, state.y + 5.3 + speedRatio * 1.7, state.z - 20 - speedRatio * 4);
     camera.position.lerp(wanted, 1 - Math.exp(-5.8 * dt));
@@ -484,8 +506,9 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-$('startButton').disabled = true; $('startButton').textContent = 'Loading rocket'; $('centerMessage').textContent = 'LOADING 0%'; $('centerMessage').classList.add('on');
+$('startButton').disabled = true; $('startButton').textContent = 'Loading rocket';
 loadRocket().then(() => { $('centerMessage').classList.remove('on'); }).catch(error => {
-  console.error('Rocket mobile failed to load:', error); $('centerMessage').textContent = 'ROCKET MODEL FAILED TO LOAD'; $('centerMessage').classList.add('on'); $('startButton').textContent = 'Model unavailable';
+  const detail = String(error?.message || error || 'unknown error').slice(0, 190);
+  console.error('Rocket mobile failed to load:', error); $('loadError').textContent = `Rocket model failed to load: ${detail}`; $('loadError').style.display = 'block'; $('startButton').textContent = 'Model unavailable';
 });
 requestAnimationFrame(animate);
