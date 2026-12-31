@@ -2,8 +2,9 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const id=n=>T.PropertyBinding.sanitizeNodeName('LOTUS-def.3:'+n);
 export async function loadCar(progress){
- const g=await new GLTFLoader().loadAsync('./car.glb',e=>e.total&&progress(e.loaded/e.total)),m=g.scene;
- const mixer=new T.AnimationMixer(m);mixer.clipAction(g.animations[0]).play();mixer.setTime(0);
+ const url=new URL('../car.glb',import.meta.url).href;
+ const g=await new GLTFLoader().loadAsync(url,e=>e.total&&progress?.(e.loaded/e.total)),m=g.scene;
+ if(g.animations?.length){const mixer=new T.AnimationMixer(m);mixer.clipAction(g.animations[0]).play();mixer.setTime(0)}
  const get=n=>m.getObjectByName(n);
  ['SOL01',id('Layer3'),'Light_(1)','Light_(2)','Camera'].forEach(n=>get(T.PropertyBinding.sanitizeNodeName(n))?.removeFromParent());
  m.updateMatrixWorld(true);

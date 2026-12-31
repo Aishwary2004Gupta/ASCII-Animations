@@ -1,6 +1,5 @@
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { loadCar } from './car.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -73,13 +72,6 @@ sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3
 scene.add(sun, sun.target);
 const lavaBounce = new T.PointLight(0xff5524, 240, 260, 2); scene.add(lavaBounce);
 const caveBounce = new T.PointLight(0x35d7cb, 65, 90, 2); scene.add(caveBounce);
-const draco = new DRACOLoader();
-const dracoPath = new URL('./draco/', document.baseURI).href;
-draco.setDecoderPath(dracoPath);
-draco.setDecoderConfig({ type: typeof WebAssembly === 'undefined' ? 'js' : 'wasm' });
-draco.setWorkerLimit(2);
-const gltfLoader = new GLTFLoader();
-gltfLoader.setDRACOLoader(draco);
 
 function ashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
@@ -287,62 +279,41 @@ const riderShroud = Array.from({ length: 6 }, (_, i) => {
   sp.scale.set(10 + i % 3 * 2, 6 + i % 2 * 2, 1); scene.add(sp); return sp;
 });
 
-const state = { x: routeX(0), z: 0, y: terrainY(routeX(0), 0) + 2.1, vx: 0, vz: 12, vy: 0, grounded: true, boost: 1, boosting: false, distance: 0, crashed: false, launchTriggered: false, score: 0 };
-const vehicle = new T.Group(); scene.add(vehicle);
-const exhausts = [];
-for (const x of [-1.75, 1.75]) {
-  const flame = new T.Mesh(new T.ConeGeometry(0.43, 2.4, 9), new T.MeshBasicMaterial({ color: 0x68e6ff, transparent: true, opacity: 0.72, blending: T.AdditiveBlending, depthWrite: false }));
-  flame.rotation.x = -Math.PI / 2; flame.position.set(x, 0.45, -5.4); vehicle.add(flame); exhausts.push(flame);
-}
-const exhaustGlow = new T.PointLight(0x6be2ff, 0, 48, 2); exhaustGlow.position.set(0, 1.1, -5); vehicle.add(exhaustGlow);
-let rocketLoaded = false, bestDistance = 0, running = false, paused = false, countdown = 0, lastZone = '', elapsed = 0, jumpWasDown = false, audioCtx = null, engineOsc = null, engineGain = null, audioMuted = false;
+const state = { x: routeX(0), z: 0, y: terrainY(routeX(0), 0) + 2.1, vx: 0, vz: 12, vy: 0, steer: 0, grounded: true, boost: 1, boosting: false, distance: 0, crashed: false, launchTriggered: false, score: 0 };
+let vehicle = null, carRig = null, carLoaded = false, exhausts = [], exhaustGlow = null;
+let bestDistance = 0, running = false, paused = false, countdown = 0, lastZone = '', elapsed = 0, jumpWasDown = false, audioCtx = null, engineOsc = null, engineGain = null, audioMuted = false;
 try { bestDistance = Number(localStorage.getItem('volcanoDescentBest')) || 0; } catch {}
 const bestEl = $('bestRun'); bestEl.textContent = bestDistance ? `${Math.floor(bestDistance)} m` : '—';
 
-function loadRocket() {
-  const modelUrl = new URL('../rocket-mobile.glb', import.meta.url).href;
-  const decoderFiles = ['draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'];
-  const decoderCheck = Promise.all(decoderFiles.map(async file => {
-    const url = new URL(file, dracoPath).href;
-    const response = await fetch(url, { cache: 'force-cache' });
-    if (!response.ok) throw new Error(`Draco decoder GET ${url} returned ${response.status}`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (file.endsWith('.wasm')) {
-      if (bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) throw new Error(`Draco decoder URL served non-WASM content: ${url}`);
-    } else if (new TextDecoder().decode(bytes.subarray(0, 48)).trimStart().startsWith('<')) {
-      throw new Error(`Draco decoder URL served HTML instead of JavaScript: ${url}`);
+function carPose() {
+  return {
+    x: state.x, y: state.y - 1.58, z: state.z,
+    h: Math.atan2(state.vx, Math.max(9, state.vz)), v: state.vz, st: state.steer * 0.38,
+    pitch: state.grounded ? 0 : clamp(-state.vy * 0.008, -0.18, 0.15),
+    roll: clamp(state.vx * 0.006 + state.steer * 0.09, -0.3, 0.3)
+  };
+}
+function loadVehicle() {
+  return loadCar(progress => {
+    if (progress > 0) $('startButton').textContent = `Loading car ${Math.floor(progress * 100)}%`;
+  }).then(loaded => {
+    carRig = loaded; vehicle = loaded.root; vehicle.scale.multiplyScalar(1.42); scene.add(vehicle);
+    exhausts = [];
+    for (const x of [-0.62, 0.62]) {
+      const flame = new T.Mesh(new T.ConeGeometry(0.18, 1.05, 8), new T.MeshBasicMaterial({ color: 0xffa34f, transparent: true, opacity: 0.76, blending: T.AdditiveBlending, depthWrite: false }));
+      flame.rotation.x = -Math.PI / 2; flame.position.set(x, 0.43, -2.0); vehicle.add(flame); exhausts.push(flame);
     }
-  }));
-  return decoderCheck.then(() => fetch(modelUrl, { cache: 'force-cache' })).then(response => {
-    if (!response.ok) throw new Error(`GET ${modelUrl} returned ${response.status}`);
-    return response.arrayBuffer();
-  }).then(buffer => gltfLoader.parseAsync(buffer, new URL('.', modelUrl).href)).then(gltf => {
-    const model = gltf.scene; model.updateMatrixWorld(true);
-    const bounds = new T.Box3().setFromObject(model), size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
-    const scale = 14 / Math.max(size.x, size.z); model.scale.setScalar(scale); model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-    model.traverse(o => {
-      if (!o.isMesh) return;
-      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-      const refine = source => {
-        if (!source?.isMaterial) return source;
-        const material = new T.MeshPhysicalMaterial(); material.copy(source);
-        material.roughness = Math.min(0.78, Math.max(0.2, source.roughness ?? 0.55));
-        material.metalness = Math.min(0.72, source.metalness ?? 0.14);
-        material.clearcoat = 0.38; material.clearcoatRoughness = 0.24;
-        return material;
-      };
-      o.material = Array.isArray(o.material) ? o.material.map(refine) : refine(o.material);
-    });
-    vehicle.add(model); rocketLoaded = true; $('startButton').disabled = false; $('startButton').textContent = 'Start descent'; $('loadError').style.display = 'none';
+    exhaustGlow = new T.PointLight(0xff7b3a, 0, 22, 2); exhaustGlow.position.set(0, 0.75, -1.8); vehicle.add(exhaustGlow);
+    carLoaded = true; $('startButton').disabled = false; $('startButton').textContent = 'Start descent'; $('loadError').style.display = 'none';
     resetRun();
   });
 }
 
 function resetRun() {
   state.x = routeX(0); state.z = 0; state.y = terrainY(state.x, 0) + 2.1;
-  state.vx = 0; state.vz = 12; state.vy = 0; state.grounded = true; state.boost = 1; state.boosting = false; state.distance = 0; state.crashed = false; state.launchTriggered = false; state.score = 0;
+  state.vx = 0; state.vz = 12; state.vy = 0; state.steer = 0; state.grounded = true; state.boost = 1; state.boosting = false; state.distance = 0; state.crashed = false; state.launchTriggered = false; state.score = 0;
   jumpWasDown = false; lastZone = ''; paused = false; $('centerMessage').classList.remove('on'); $('hint').classList.remove('on');
-  vehicle.position.set(state.x, state.y, state.z); vehicle.rotation.set(0, 0, 0);
+  if (carRig) carRig.update(carPose(), 0);
   $('progressFill').style.width = '0%'; $('distance').textContent = '0'; $('section').textContent = 'Crater rim'; $('speed').innerHTML = '0<small>KM/H</small>';
   $('boostFill').style.width = '100%'; $('boostPct').textContent = '100%';
 }
@@ -397,7 +368,7 @@ document.querySelectorAll('[data-input]').forEach(button => {
 });
 
 function startRun() {
-  if (!rocketLoaded) return;
+  if (!carLoaded) return;
   resetRun(); running = true; countdown = 2.8; $('menu').classList.add('hidden'); initAudio();
   const video = $('sceneVideo'); video.currentTime = 0; video.playbackRate = 1; video.play().catch(() => {});
 }
@@ -416,6 +387,7 @@ function step(dt) {
   }
   if (paused || !running) return;
   const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  state.steer = steer;
   const oldZ = state.z;
   const boostActive = input.boost && state.boost > 0;
   state.boosting = boostActive;
@@ -488,8 +460,12 @@ function updateFrame(dt) {
   if (running && !paused) {
     if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('hint').classList.remove('on'); }
     const tilt = clamp(state.vx * 0.009 + ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 0.055, -0.35, 0.35);
-    vehicle.position.set(state.x, state.y + Math.sin(elapsed * 6) * 0.035, state.z);
-    vehicle.rotation.set(state.grounded ? clamp(-state.vy * 0.008, -0.18, 0.12) : -0.2, Math.atan2(state.vx, Math.max(9, state.vz)), -tilt);
+    if (carRig) {
+      const pose = carPose();
+      pose.y += Math.sin(elapsed * 6) * 0.035;
+      pose.roll = clamp(pose.roll + tilt * 0.24, -0.34, 0.34);
+      carRig.update(pose, dt);
+    }
     for (const flame of exhausts) { flame.visible = state.boosting; flame.scale.setScalar(state.boosting ? 0.78 + Math.random() * 0.5 : 0.01); }
     exhaustGlow.intensity = state.boosting ? 42 : 0;
     lavaBounce.intensity = 185 + Math.sin(elapsed * 2.8) * 18;
@@ -498,10 +474,10 @@ function updateFrame(dt) {
     caveBounce.position.set(state.x + 4, state.y + 2, state.z - 5);
     $('sceneVideo').playbackRate = clamp(state.vz / 70, 0.5, 1.4);
     const speedRatio = Math.min(1, state.vz / 102);
-    wanted.set(state.x - state.vx * 0.17, state.y + 5.3 + speedRatio * 1.7, state.z - 20 - speedRatio * 4);
+    wanted.set(state.x - state.vx * 0.13, state.y + 3.25 + speedRatio * 0.8, state.z - 7.5 - speedRatio * 1.4);
     camera.position.lerp(wanted, 1 - Math.exp(-5.8 * dt));
-    look.set(state.x + state.vx * 0.17, state.y + 2.2, state.z + 28 + speedRatio * 24);
-    camera.lookAt(look); camera.rotateZ(-tilt * 0.34); camera.fov = 68 + speedRatio * 11 + (state.boosting ? 4 : 0); camera.updateProjectionMatrix();
+    look.set(state.x + state.vx * 0.12, state.y + 0.65, state.z + 10 + speedRatio * 8);
+    camera.lookAt(look); camera.rotateZ(-tilt * 0.2); camera.fov = 64 + speedRatio * 9 + (state.boosting ? 3 : 0); camera.updateProjectionMatrix();
     sun.target.position.set(state.x, state.y, state.z + 45); sun.position.set(state.x - 115, state.y + 205, state.z - 36);
     $('distance').textContent = String(Math.floor(state.distance)); $('section').textContent = sectionAt(state.distance);
     $('speed').innerHTML = `${Math.floor(state.vz * 3.6)}<small>KM/H</small>`;
@@ -509,8 +485,9 @@ function updateFrame(dt) {
     $('boostFill').style.width = `${state.boost * 100}%`; $('boostPct').textContent = `${Math.floor(state.boost * 100)}%`;
     updateAudio();
   } else if (!running) {
-    camera.position.set(Math.sin(elapsed * 0.08) * 18, terrainY(routeX(0), 0) + 23, -52 + Math.sin(elapsed * 0.05) * 4);
-    camera.lookAt(0, 147, 35);
+    const startX = routeX(0), startY = terrainY(startX, 0) + 2.1;
+    camera.position.set(startX + Math.sin(elapsed * 0.08) * 1.6, startY + 4.2, -10.5 + Math.sin(elapsed * 0.05) * 0.6);
+    camera.lookAt(startX, startY + 0.65, 5.5);
   }
   sky.position.copy(camera.position);
   renderer.render(scene, camera);
@@ -526,9 +503,9 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-$('startButton').disabled = true; $('startButton').textContent = 'Loading rocket';
-loadRocket().then(() => { $('centerMessage').classList.remove('on'); }).catch(error => {
+$('startButton').disabled = true; $('startButton').textContent = 'Loading Elise';
+loadVehicle().then(() => { $('centerMessage').classList.remove('on'); }).catch(error => {
   const detail = String(error?.message || error || 'unknown error').slice(0, 190);
-  console.error('Rocket mobile failed to load:', error); $('loadError').textContent = `Rocket model failed to load: ${detail}`; $('loadError').style.display = 'block'; $('startButton').textContent = 'Model unavailable';
+  console.error('Elise car failed to load:', error); $('loadError').textContent = `Car model failed to load: ${detail}`; $('loadError').style.display = 'block'; $('startButton').textContent = 'Model unavailable';
 });
 requestAnimationFrame(animate);
